@@ -75,7 +75,7 @@ push to prod
 Install git, a C compiler and the CRuby version named by `.ruby-version`, using a version manager that reads `.ruby-version`, such as rbenv.
 
 ```console
-$ git clone https://github.com/bash0C7/picorake.git
+$ git clone https://github.com/minishibakobo/picorake.git
 $ cd picorake
 $ bin/picoruby-vm ensure
 ```
@@ -115,7 +115,7 @@ The PicoRuby commit and the CRuby version are chosen by your build, not by picor
 Add `picorake-bin` to your PicoRuby build config to get the `picorake` command and `Picorake::Spawn`. It brings `picorake-cli`, `picorake-spawn` and `picorake` from the same picorake commit. Name that commit in `checksum_hash`.
 
 ```ruby
-conf.gem github: "bash0C7/picorake", path: "mrbgems/picorake-bin", checksum_hash: "<picorake commit>"
+conf.gem github: "minishibakobo/picorake", path: "mrbgems/picorake-bin", checksum_hash: "<picorake commit>"
 ```
 
 From a picorake checkout in your project, such as `vendor/picorake`, use `gemdir`.
