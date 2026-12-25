@@ -8,6 +8,8 @@ module Picorake
 
     def self.mtime(path)
       return nil unless File.exist?(path)
+      # picoruby-wasm has no File::Stat
+      return File.open(path) { |f| f.mtime }.to_i unless File.const_defined?(:Stat)
       File::Stat.new(path).mtime.to_i
     end
 
