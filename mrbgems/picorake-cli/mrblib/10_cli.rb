@@ -1,5 +1,7 @@
 module Picorake
   class CLI
+    RAKEFILES = ["rakefile", "Rakefile", "rakefile.rb", "Rakefile.rb"]
+
     def self.run(argv)
       new.run(argv)
     end
@@ -21,7 +23,7 @@ module Picorake
     end
 
     def run(argv)
-      file = "Rakefile"
+      files = RAKEFILES
       list = false
       dry = false
       targets = []
@@ -32,7 +34,7 @@ module Picorake
         if arg == "-f"
           i += 1
           return usage_error("-f needs a file") if argv[i].nil?
-          file = argv[i]
+          files = [argv[i]]
         elsif arg == "-T"
           list = true
         elsif arg == "-n"
@@ -50,9 +52,11 @@ module Picorake
       env.each { |name, value| ENV[name] = value }
       Picorake.file_stamper = Proc.new { |path| CLI.mtime(path) }
       Picorake.application = Picorake::Application.new
+      original_dir = Dir.pwd
       begin
-        execute(file, list, dry, targets)
+        execute(files, list, dry, targets)
       ensure
+        Dir.chdir(original_dir)
         saved.reverse.each { |name, value| value.nil? ? ENV.delete(name) : ENV[name] = value }
       end
     end
@@ -65,14 +69,38 @@ module Picorake
       1
     end
 
-    def execute(file, list, dry, targets)
-      app = Picorake.application
-      unless File.exist?(file)
-        $stderr.puts "picorake aborted!"
-        $stderr.puts "No Rakefile found: #{file}"
-        return 1
+    # [path, directory] of the first of files found in the current directory or the nearest parent
+    def find_rakefile(files)
+      dir = Dir.pwd
+      loop do
+        files.each do |file|
+          path = file.start_with?("/") ? file : "#{dir == '/' ? '' : dir}/#{file}"
+          return [path, dir] if File.exist?(path)
+        end
+        return nil if File.dirname(dir) == dir
+        dir = File.dirname(dir)
       end
-      app.load(file.start_with?("/") ? file : "#{Dir.pwd}/#{file}")
+    end
+
+    # Dir.glob is not on mruby/c
+    def rakelib_files(dir)
+      rakelib = "#{dir == '/' ? '' : dir}/rakelib"
+      return [] unless Dir.exist?(rakelib)
+      names = []
+      Dir.open(rakelib) { |entries| entries.each { |name| names << name if name.end_with?(".rake") } }
+      names.sort.map { |name| "#{rakelib}/#{name}" }
+    end
+
+    def execute(files, list, dry, targets)
+      app = Picorake.application
+      path, dir = find_rakefile(files)
+      raise Error, "No Rakefile found (looking for: #{files.join(', ')})" if path.nil?
+      unless dir == Dir.pwd
+        Dir.chdir(dir)
+        $stderr.puts "(in #{Dir.pwd})"
+      end
+      app.load(path)
+      rakelib_files(dir).each { |file| app.load(file) }
       return print_tasks(app) if list
       targets << ["default", []] if targets.empty?
       return print_plan(app, targets) if dry

@@ -33,7 +33,7 @@ PicoRubyの上で動く、Rakefileの書式のtask定義と前提の解決。mrb
 | DSLを`Object`にprivateで`include`する | `load`で読んだfileの最上位のselfが、呼んだ側のselfと別のobjectになり、`extend`では届かない |
 | Rakefileが使えるgemは、VMに焼いたものだけ | PicoRubyに、実行時にgemを入れる仕組みが無い。純Rubyのfileは、翻訳器のある所なら実行時に`require`できる |
 | CLIは`load`のために相対pathをcwd基準の絶対pathに直す | PicoRubyの`load`は相対pathを`$LOAD_PATH`から探す |
-| `FileList`、`rule`、`import`、`directory`、`clean`、`rakelib/`の自動の読み込み、上のdirectoryへのRakefileの探索を持たない | 最初の約束を小さく保つ。要るものが出たら足す |
+| `FileList`、`rule`、`import`、`directory`、`clean`を持たない | 最初の約束を小さく保つ。要るものが出たら足す |
 
 ## 使い方
 
@@ -43,7 +43,8 @@ PicoRubyの上で動く、Rakefileの書式のtask定義と前提の解決。mrb
 picorake [-f FILE] [-T] [-n] [NAME=VALUE ...] [TASK[ARG,...] ...]
 ```
 
-- `-f`はRakefileのpath。既定はcwdの`Rakefile`
+- `-f`はRakefileのpath。既定は`rakefile`、`Rakefile`、`rakefile.rb`、`Rakefile.rb`の順。cwdに無ければ、rakeと同じに上のdirectoryを探し、見つけた所へ移って走らせる
+- Rakefileの後に、同じdirectoryの`rakelib/*.rake`を名前の順に読む
 - `-T`は`desc`の付いたtaskの一覧、`-n`は走らせずに走る順だけを出す
 - `NAME=VALUE`は`ENV`に入る
 

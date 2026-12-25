@@ -38,7 +38,8 @@ end
 - A `file` task runs when its file is missing or when any prerequisite is newer than it. A prerequisite with no task is treated as an empty `file` task when its file exists
 - Inside a `namespace`, prerequisites are looked up from the inner scope outward. `^` starts the lookup one scope out, and `rake:` starts it at the top level
 - Load other Ruby files with an absolute path, such as `require "#{Dir.pwd}/lib/helper"`
-- Not supported: `multitask` and `-j`, `rule`, `FileList`, `import`, `directory`, `clean`, automatic loading of `rakelib/`, searching parent directories for a Rakefile
+- Files matching `rakelib/*.rake` next to the Rakefile are read after it, in name order
+- Not supported: `multitask` and `-j`, `rule`, `FileList`, `import`, `directory`, `clean`
 
 ## The picorake command
 
@@ -49,13 +50,15 @@ picorake -V
 
 | Argument | Effect |
 | --- | --- |
-| none | Reads `Rakefile` in the current directory and runs `default` |
+| none | Reads the Rakefile and runs `default` |
 | `-V` | Prints the picorake commit and the PicoRuby commit the command was built from |
-| `-f FILE` | Reads `FILE` as the Rakefile |
+| `-f FILE` | Reads `FILE` instead of `rakefile`, `Rakefile`, `rakefile.rb` or `Rakefile.rb` |
 | `-T` | Lists the tasks that have a `desc` |
 | `-n` | Prints the order tasks would run in, without running them |
 | `NAME=VALUE` | Sets `ENV["NAME"]` to `VALUE` for the run |
 | `TASK[ARG,...]` | Runs the task with arguments. Quote it in zsh |
+
+The Rakefile is looked up in the current directory, then in each parent. When it is found in a parent, picorake moves there, prints `(in DIRECTORY)` to stderr, and runs the tasks there.
 
 When the Rakefile is missing or a task fails, picorake prints `picorake aborted!` and the reason to stderr and exits with status 1.
 

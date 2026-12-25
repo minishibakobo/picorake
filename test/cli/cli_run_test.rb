@@ -54,6 +54,27 @@ class CliRunTest < Picotest::Test
     assert_equal(["built"], $picorake_log)
   end
 
+  def test_parent_search_loads_rakelib_and_restores_the_directory
+    back = Dir.pwd
+    root = "/tmp/picorake_cli_run_test_#{Time.now.to_i}_dir"
+    [root, "#{root}/rakelib", "#{root}/sub"].each { |dir| Dir.mkdir(dir) }
+    write("#{root}/Rakefile", "$picorake_log << 'Rakefile'\ntask :default => :two")
+    write("#{root}/rakelib/2.rake", "$picorake_log << '2'\ntask :two do\n  $picorake_log << Dir.pwd\nend")
+    write("#{root}/rakelib/1.rake", "$picorake_log << '1'")
+    Dir.chdir("#{root}/sub")
+    from = Dir.pwd
+    status = Picorake::CLI.run([])
+    after = Dir.pwd
+    Dir.chdir("..")
+    top = Dir.pwd
+    Dir.chdir(back)
+    ["Rakefile", "rakelib/1.rake", "rakelib/2.rake"].each { |name| File.delete("#{root}/#{name}") }
+    ["#{root}/sub", "#{root}/rakelib", root].each { |dir| Dir.unlink(dir) }
+    assert_equal(0, status)
+    assert_equal(["Rakefile", "1", "2", top], $picorake_log)
+    assert_equal(from, after)
+  end
+
   def test_failing_task_returns_one
     write(@path, "task :default do\n  raise 'boom'\nend")
     assert_equal(1, Picorake::CLI.run(["-f", @path]))

@@ -13,8 +13,55 @@ class CliTest < Picotest::Test
     File.open("#{@dir}/#{name}", "w") { |f| f.puts text }
   end
 
-  def run_cli(*args)
-    Picorake::Spawn.run([@picorake, *args], chdir: @dir)
+  def run_cli(*args, from: @dir)
+    Picorake::Spawn.run([@picorake, *args], chdir: from)
+  end
+
+  def mkdir(name)
+    Picorake::Spawn.run(["/bin/mkdir", "-p", "#{@dir}/#{name}"])
+    "#{@dir}/#{name}"
+  end
+
+  def real_dir
+    Picorake::Spawn.run(["/bin/pwd", "-P"], chdir: @dir)[0].strip
+  end
+
+  def test_searches_parent_directories_and_runs_there
+    write("Rakefile", "task :default do\n  sh \"/bin/pwd\", \"-P\"\nend")
+    output, status = run_cli(from: mkdir("a/b"))
+    assert_equal(0, status)
+    assert_equal("(in #{real_dir})\n/bin/pwd -P\n#{real_dir}\n", output)
+  end
+
+  def test_nearest_rakefile_wins
+    write("Rakefile", "task(:default) { puts 'outer' }")
+    sub = mkdir("a")
+    write("a/Rakefile", "task(:default) { puts 'inner' }")
+    assert_equal(["inner\n", 0], run_cli(from: sub))
+  end
+
+  def test_other_rakefile_names
+    write("Rakefile.rb", "task(:default) { puts 'rb' }")
+    assert_equal(["rb\n", 0], run_cli)
+  end
+
+  def test_file_option_searches_parent_directories
+    write("Other.rb", "task(:default) { puts 'other' }")
+    output, status = run_cli("-f", "Other.rb", from: mkdir("a"))
+    assert_equal(0, status)
+    assert_equal("(in #{real_dir})\nother\n", output)
+  end
+
+  def test_loads_rakelib_in_name_order_after_the_rakefile
+    write("Rakefile", "$order = ['Rakefile']\ntask default: 'lib:show'")
+    mkdir("rakelib")
+    write("rakelib/b.rake", "$order << 'b'")
+    write("rakelib/a.rake", "$order << 'a'\nnamespace :lib do\n  desc 'Show'\n  task(:show) { puts $order.join(',') }\nend")
+    write("rakelib/helper.rb", "$order << 'helper'")
+    assert_equal(["Rakefile,a,b\n", 0], run_cli)
+    assert_equal(["picorake lib:show  # Show\n", 0], run_cli("-T"))
+    output, _status = run_cli(from: mkdir("sub"))
+    assert_equal("(in #{real_dir})\nRakefile,a,b\n", output)
   end
 
   def touch(name, stamp)
@@ -59,6 +106,7 @@ RAKEFILE
     output, status = run_cli
     assert_equal(1, status)
     assert_true(output.include?("picorake aborted!"))
+    assert_true(output.include?("No Rakefile found (looking for: rakefile, Rakefile, rakefile.rb, Rakefile.rb)"))
   end
 
   def test_task_arguments_are_mapped_in_order
