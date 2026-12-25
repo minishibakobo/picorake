@@ -7,6 +7,7 @@ A task runner for PicoRuby that reads Rakefiles. The Rakefile is read at run tim
 | `mrbgems/picorake` | The core: DSL, tasks, prerequisite resolution, `plan` | mruby (picoruby), mruby/c (femtoruby) |
 | `mrbgems/picorake-cli` | `Picorake::CLI`, the command line that `picorake` runs | mruby (picoruby), mruby/c (femtoruby) |
 | `mrbgems/picorake-spawn` | `Picorake::Spawn`, which starts external commands from an argv without a shell | mruby on a POSIX host |
+| `exe/picorake` | The `picorake` command and `sh`, with no VM to build | An installed PicoRuby 4.1.0 or later |
 | `mrbgems/picorake-bin` | The `picorake` command and `sh`, with the three gems above | mruby on a POSIX host |
 | `bin/r2p2-files` | Writes `/bin/picorake` for the R2P2 shell | R2P2-ESP32 on mruby |
 
@@ -70,9 +71,20 @@ $ picorake TARGET=prod deploy:push
 push to prod
 ```
 
+### Installing
+
+With PicoRuby 4.1.0 or later installed, such as by `rbenv install picoruby-4.1.0`, clone picorake and link `exe/picorake` into a directory on your `PATH`. There is nothing to build, and running it needs no CRuby.
+
+```console
+$ git clone https://github.com/minishibakobo/picorake.git
+$ ln -s "$PWD/picorake/exe/picorake" ~/.local/bin/picorake
+```
+
+It runs `picoruby` from `PATH`, or the one named by `PICORUBY`. The `timeout_ms:` option of `sh` and `Picorake::Spawn` need `picorake-spawn`, a C extension, so they need the built command below.
+
 ### Building
 
-Install git, a C compiler and the CRuby version named by `.ruby-version`, using a version manager that reads `.ruby-version`, such as rbenv.
+To get a single `picorake` binary with `Picorake::Spawn`, build it. Install git, a C compiler and the CRuby version named by `.ruby-version`, using a version manager that reads `.ruby-version`, such as rbenv.
 
 ```console
 $ git clone https://github.com/minishibakobo/picorake.git
@@ -203,7 +215,7 @@ On mruby/c:
 
 ## sh and Picorake::Spawn
 
-`sh` and `Picorake::Spawn` start external commands without a shell. Commands are looked up on `PATH`.
+`sh` and `Picorake::Spawn` start external commands without a shell. Commands are looked up on `PATH`. On a VM without `Picorake::Spawn`, `sh` runs on `Kernel#system`, and `timeout_ms:` raises `ArgumentError`.
 
 `sh` takes the command and each argument as separate strings. It prints the command line to stderr, runs it, and raises `Picorake::Error` when the exit status is not 0. A single string that contains whitespace raises `ArgumentError`.
 
@@ -239,6 +251,12 @@ $ bin/test
 ```
 
 `bin/test` builds the VMs, then runs `test/core` and `test/cli` on both the mruby and mruby/c VMs and `test/host` on the mruby VM.
+
+To run the command-line tests on `exe/picorake` too, name an installed PicoRuby that has no picorake gems in `STOCK_PICORUBY`.
+
+```console
+$ STOCK_PICORUBY="$(rbenv prefix picoruby-4.1.0)/bin/picoruby" bin/test
+```
 
 To run the tests on another PicoRuby commit, such as the one your own VM is built from, name it in `PICORUBY_SHA`. The VMs are built from that commit instead of the one named by `SHA` in `bin/picoruby-vm`.
 

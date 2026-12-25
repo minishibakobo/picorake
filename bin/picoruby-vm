@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-SHA="${PICORUBY_SHA:-c91047ca08a9e3fe193c23e8e86c915688955f4a}"
+SHA="${PICORUBY_SHA:-09dbb9d040f47916896aae265a44b62241381e14}"
 REPO="https://github.com/picoruby/picoruby.git"
 CONFIG_REL="build_config/host.rb"
 

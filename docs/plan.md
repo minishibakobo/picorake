@@ -107,7 +107,7 @@ rakeと同じく、目標から前提を辿る。1回のclaimで1段だけ進め
 | 拡張のしかた | 例 |
 | --- | --- |
 | taskのclassを足す | `FileTask`の子で時刻の取り方を上書きし、`Picorake.define_task(klass, ...)`でDSLのmethodにする |
-| `sh`の中身 | `sh "git", "fetch"`のargv形式だけを持つ。`Picorake::Spawn`でshellを通さずに起こし、出力を流す。1語の文字列に空白があれば`ArgumentError` |
+| `sh`の中身 | `sh "git", "fetch"`のargv形式だけを持つ。`Picorake::Spawn`でshellを通さずに起こし、出力を流す。`Picorake::Spawn`の無いVMでは`Kernel#system`で同じに動かし、`timeout_ms:`だけは、commandを止め切れないので受け取らない。1語の文字列に空白があれば`ArgumentError` |
 | 前提と動作を後から足す | `enhance` |
 | 走り手を足す | ライブラリの`plan`・`needed?`・`execute`を読む。登録は要らない |
 
@@ -133,6 +133,7 @@ mrbgems/
   picorake-spawn/  shellを通さずargvから外のcommandを起こす
   picorake-cli/    CLI、FileTaskの時刻
   picorake-bin/    hostの実行fileとsh
+exe/picorake       入っているPicoRubyで、mrbgems/のRubyを読んで動くCLI。VMを焼かない
 build_config/      CLIのVM(mruby)と、testに使うfemtoruby(mruby/c)を焼く構成
 bin/               PicoRubyを固定commitで取ってVMを焼く(picoruby-vm)、testを回す(test)、R2P2のshellに置くfileを書く(r2p2-files)
 test/core/         芯のpicotest。mrubyとmruby/cの両方で回す
@@ -145,6 +146,7 @@ docs/plan.md
 
 ## 配り方
 
+- PicoRuby 4.1.0以上が入っていれば、checkoutの`exe/picorake`がそのまま動く。焼く物は無い
 - `picorake`のCLIは、自分のHomebrewのtap(`bash0C7/homebrew-tap`)に、焼いた物(bottle)付きのformulaで置く。入れる側でCRubyは要らない
 - upstreamのPicoRubyには安定版のtagが無いので、picorakeの版ごとにPicoRubyのcommitを固定する
 

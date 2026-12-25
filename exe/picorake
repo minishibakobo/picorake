@@ -1,0 +1,23 @@
+#!/bin/sh
+# picorake on an installed PicoRuby, with no VM of its own to build
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+ROOT=$(cd "$(dirname "$self")/.." && pwd -P) || exit 1
+PICORUBY=${PICORUBY:-picoruby}
+
+if ! version=$("$PICORUBY" --version 2>&1); then
+  echo "picorake: $PICORUBY does not run. Install PicoRuby 4.1.0 or later, or set PICORUBY to its path" >&2
+  exit 127
+fi
+if [ $# -eq 1 ] && [ "$1" = -V ]; then
+  echo "picorake $(git -C "$ROOT" log -1 --format=%h 2>/dev/null || echo unknown)"
+  echo "picoruby $(printf '%s\n' "$version" | sed 's/.* \([0-9a-f]*\)).*/\1/')"
+  exit
+fi
+exec "$PICORUBY" "$ROOT/exe/main.rb" "$@"

@@ -16,8 +16,23 @@ module Picorake
     end
     $stdout.flush
     $stderr.puts argv.join(" ")
-    status = Spawn.run(argv, out: :inherit, err: :inherit, chdir: chdir, timeout_ms: timeout_ms)
+    status = if const_defined?(:Spawn)
+      Spawn.run(argv, out: :inherit, err: :inherit, chdir: chdir, timeout_ms: timeout_ms)
+    else
+      system_status(argv, chdir, timeout_ms)
+    end
     raise Error, "Command failed with status (#{status}): #{argv.join(' ')}" unless status == 0
     true
+  end
+
+  # For a VM without picorake-spawn, on Kernel#system. It cannot put the command
+  # in a process group of its own, which stopping it at a timeout needs.
+  def self.system_status(argv, chdir, timeout_ms)
+    raise ArgumentError, "timeout_ms needs a VM built with picorake-spawn" if timeout_ms
+    return Dir.chdir(chdir) { system_status(argv, nil, nil) } if chdir
+    # [path, argv0] keeps a command without arguments away from the shell
+    started = system([argv[0], argv[0]], *argv[1..-1], in: "/dev/null")
+    raise Error, "#{argv[0]}: command could not be started" if started.nil?
+    $?.exitstatus || 128 + $?.termsig
   end
 end

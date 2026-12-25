@@ -44,15 +44,15 @@ RAKEFILE
   end
 
   def test_version_prints_the_picorake_and_picoruby_commits
-    picoruby_dir = File.dirname(File.dirname(File.dirname(File.dirname(@picorake))))
-    picoruby, _status = Picorake::Spawn.run(["git", "-C", picoruby_dir, "log", "-1", "--format=%h"])
+    version, _status = Picorake::Spawn.run([ENV["PICORAKE_VM"], "--version"])
+    picoruby = version[/ ([0-9a-f]+)\)/, 1]
     output, status = run_cli("-V")
     lines = output.split("\n")
     assert_equal(0, status)
     assert_equal(2, lines.size)
     assert_true(lines[0].start_with?("picorake "))
     assert_false(lines[0] == "picorake unknown")
-    assert_equal("picoruby #{picoruby.strip}", lines[1])
+    assert_equal("picoruby #{picoruby}", lines[1])
   end
 
   def test_missing_rakefile_fails
@@ -209,6 +209,74 @@ RAKEFILE
     output, status = run_cli("go")
     assert_equal(0, status)
     assert_true(output.end_with?("\n/\n"))
+  end
+
+  def test_sh_gives_the_child_an_empty_stdin
+    write("Rakefile", <<'RAKEFILE')
+task :go do
+  sh "/bin/sh", "-c", "read line; echo got=$line"
+end
+RAKEFILE
+    output, _status = Picorake::Spawn.run([@picorake, "go"], chdir: @dir, stdin: "typed\n")
+    assert_true(output.end_with?("\ngot=\n"))
+  end
+
+  def test_sh_does_not_hand_a_single_argument_to_a_shell
+    write("Rakefile", <<'RAKEFILE')
+task :go do
+  sh "true;pwd"
+end
+RAKEFILE
+    output, status = run_cli("go")
+    assert_equal(1, status)
+    assert_false(output.include?(@dir))
+  end
+
+  def test_sh_reports_a_command_that_cannot_be_started
+    write("Rakefile", <<'RAKEFILE')
+task :go do
+  sh "nosuchcommand", "x"
+end
+RAKEFILE
+    output, status = run_cli("go")
+    assert_equal(1, status)
+    assert_true(output.include?("picorake aborted!\n"))
+    assert_true(output.split("picorake aborted!\n")[1].include?("nosuchcommand"))
+  end
+
+  def test_sh_chdir_to_a_missing_directory_fails
+    write("Rakefile", <<'RAKEFILE')
+task :go do
+  sh "/bin/echo", "ran", chdir: "/nosuch"
+end
+RAKEFILE
+    output, status = run_cli("go")
+    assert_equal(1, status)
+    assert_false(output.include?("\nran\n"))
+  end
+
+  def test_sh_signal_death_is_128_plus_signal
+    write("Rakefile", <<'RAKEFILE')
+task :go do
+  sh "/bin/sh", "-c", "kill -9 $$"
+end
+RAKEFILE
+    output, status = run_cli("go")
+    assert_equal(1, status)
+    assert_true(output.include?("Command failed with status (137)"))
+  end
+
+  # picorake-spawn stops the command; a VM without it refuses to start one it could not stop
+  def test_sh_timeout_never_lets_the_command_finish
+    write("Rakefile", <<'RAKEFILE')
+task :go do
+  sh "/bin/sh", "-c", "sleep 2; echo finished", timeout_ms: 100
+end
+RAKEFILE
+    output, status = run_cli("go")
+    assert_equal(1, status)
+    assert_false(output.include?("\nfinished\n"))
+    assert_true(output.include?("timeout_ms") || output.include?("timed out") || output.include?("timeout"))
   end
 
   FILE_RAKEFILE = <<'RAKEFILE'
