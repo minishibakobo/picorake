@@ -38,7 +38,7 @@ end
 - A `file` task runs when its file is missing or when any prerequisite is newer than it. A prerequisite with no task is treated as an empty `file` task when its file exists
 - Inside a `namespace`, prerequisites are looked up from the inner scope outward. `^` starts the lookup one scope out, and `rake:` starts it at the top level
 - Load other Ruby files with an absolute path, such as `require "#{Dir.pwd}/lib/helper"`
-- Files matching `rakelib/*.rake` next to the Rakefile are read after it, in name order
+- Files matching `rakelib/*.rake` next to the Rakefile are read after it, in name order. A Rakefile that also loads them itself defines their actions twice, as in rake
 - Not supported: `multitask` and `-j`, `rule`, `FileList`, `import`, `directory`, `clean`
 
 ## The picorake command

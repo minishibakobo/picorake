@@ -75,6 +75,20 @@ class CliRunTest < Picotest::Test
     assert_equal(from, after)
   end
 
+  def test_absolute_file_option_needs_no_dir_class
+    skip("mruby/c cannot remove a constant") if RUBY_ENGINE == "mruby/c"
+    write(@path, "task :default do\n  $picorake_log << 'run'\nend")
+    dir = Dir
+    Object.__send__(:remove_const, :Dir)
+    begin
+      status = Picorake::CLI.run(["-f", @path])
+    ensure
+      Object.const_set(:Dir, dir)
+    end
+    assert_equal(0, status)
+    assert_equal(["run"], $picorake_log)
+  end
+
   def test_failing_task_returns_one
     write(@path, "task :default do\n  raise 'boom'\nend")
     assert_equal(1, Picorake::CLI.run(["-f", @path]))

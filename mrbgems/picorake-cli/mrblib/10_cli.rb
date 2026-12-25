@@ -52,11 +52,11 @@ module Picorake
       env.each { |name, value| ENV[name] = value }
       Picorake.file_stamper = Proc.new { |path| CLI.mtime(path) }
       Picorake.application = Picorake::Application.new
-      original_dir = Dir.pwd
+      @original_dir = nil
       begin
         execute(files, list, dry, targets)
       ensure
-        Dir.chdir(original_dir)
+        Dir.chdir(@original_dir) if @original_dir
         saved.reverse.each { |name, value| value.nil? ? ENV.delete(name) : ENV[name] = value }
       end
     end
@@ -71,10 +71,12 @@ module Picorake
 
     # [path, directory] of the first of files found in the current directory or the nearest parent
     def find_rakefile(files)
+      # an absolute -f also works on a VM without Dir
+      return File.exist?(files[0]) ? [files[0], nil] : nil if files[0].start_with?("/")
       dir = Dir.pwd
       loop do
         files.each do |file|
-          path = file.start_with?("/") ? file : "#{dir == '/' ? '' : dir}/#{file}"
+          path = "#{dir == '/' ? '' : dir}/#{file}"
           return [path, dir] if File.exist?(path)
         end
         return nil if File.dirname(dir) == dir
@@ -95,12 +97,13 @@ module Picorake
       app = Picorake.application
       path, dir = find_rakefile(files)
       raise Error, "No Rakefile found (looking for: #{files.join(', ')})" if path.nil?
-      unless dir == Dir.pwd
+      if dir && dir != Dir.pwd
+        @original_dir = Dir.pwd
         Dir.chdir(dir)
         $stderr.puts "(in #{Dir.pwd})"
       end
       app.load(path)
-      rakelib_files(dir).each { |file| app.load(file) }
+      rakelib_files(dir || Dir.pwd).each { |file| app.load(file) } if dir || Object.const_defined?(:Dir)
       return print_tasks(app) if list
       targets << ["default", []] if targets.empty?
       return print_plan(app, targets) if dry
