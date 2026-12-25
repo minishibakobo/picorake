@@ -7,7 +7,7 @@ class LoadTest < Picotest::Test
   end
 
   def teardown
-    File.delete(@path) if File.exist?(@path)
+    File.unlink(@path) if File.exist?(@path)
     Picorake.application = @original
   end
 

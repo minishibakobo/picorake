@@ -9,7 +9,7 @@ class CliRunTest < Picotest::Test
   end
 
   def teardown
-    [@path, @target, @source].each { |path| File.delete(path) if File.exist?(path) }
+    [@path, @target, @source].each { |path| File.unlink(path) if File.exist?(path) }
     ENV.delete("PICORAKE_CLI_RUN_TEST")
     Picorake.application = @original
   end
@@ -68,7 +68,7 @@ class CliRunTest < Picotest::Test
     Dir.chdir("..")
     top = Dir.pwd
     Dir.chdir(back)
-    ["Rakefile", "rakelib/1.rake", "rakelib/2.rake"].each { |name| File.delete("#{root}/#{name}") }
+    ["Rakefile", "rakelib/1.rake", "rakelib/2.rake"].each { |name| File.unlink("#{root}/#{name}") }
     ["#{root}/sub", "#{root}/rakelib", root].each { |dir| Dir.unlink(dir) }
     assert_equal(0, status)
     assert_equal(["Rakefile", "1", "2", top], $picorake_log)
