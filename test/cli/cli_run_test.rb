@@ -1,7 +1,7 @@
 class CliRunTest < Picotest::Test
   def setup
     @original = Picorake.application
-    stamp = Time.now.to_i
+    stamp = "#{Time.now.to_i}_#{Time.now.usec}"
     @path = "/tmp/picorake_cli_run_test_#{stamp}.rb"
     @target = "/tmp/picorake_cli_run_test_#{stamp}.out"
     @source = "/tmp/picorake_cli_run_test_#{stamp}.src"
@@ -56,7 +56,7 @@ class CliRunTest < Picotest::Test
 
   def test_parent_search_loads_rakelib_and_restores_the_directory
     back = Dir.pwd
-    root = "/tmp/picorake_cli_run_test_#{Time.now.to_i}_dir"
+    root = "/tmp/picorake_cli_run_test_#{Time.now.to_i}_#{Time.now.usec}_dir"
     [root, "#{root}/rakelib", "#{root}/sub"].each { |dir| Dir.mkdir(dir) }
     write("#{root}/Rakefile", "$picorake_log << 'Rakefile'\ntask :default => :two")
     write("#{root}/rakelib/2.rake", "$picorake_log << '2'\ntask :two do\n  $picorake_log << Dir.pwd\nend")

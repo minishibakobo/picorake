@@ -261,6 +261,12 @@ To run the command-line tests on `exe/picorake` too, name an installed PicoRuby 
 $ STOCK_PICORUBY="$(rbenv prefix picoruby-4.1.0)/bin/picoruby" bin/test
 ```
 
+To see that what worked before still works, run the tests of an earlier commit (`origin/main` by default) on the current code after `bin/test`.
+
+```console
+$ bin/compat <commit>
+```
+
 To run the tests on another PicoRuby commit, such as the one your own VM is built from, name it in `PICORUBY_SHA`. The VMs are built from that commit instead of the one named by `SHA` in `bin/picoruby-vm`.
 
 ```console

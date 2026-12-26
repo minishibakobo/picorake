@@ -426,8 +426,9 @@ class SpawnTest < Picotest::Test
 
   def child_alive?(dir)
     pid, _status = Picorake::Spawn.run(["/bin/cat", "pid"], chdir: dir)
-    _out, alive = Picorake::Spawn.run(["/bin/kill", "-0", pid.strip])
-    alive == 0
+    # a killed process stays as a zombie (Z) until init collects it, which is slow in some containers
+    state, _status = Picorake::Spawn.run(["ps", "-o", "stat=", "-p", pid.strip])
+    !state.strip.empty? && !state.strip.start_with?("Z")
   end
 
   def pid_script(prefix)

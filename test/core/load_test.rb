@@ -2,7 +2,7 @@ class LoadTest < Picotest::Test
   def setup
     @original = Picorake.application
     Picorake.application = Picorake::Application.new
-    @path = "/tmp/picorake_load_test_#{Time.now.to_i}.rb"
+    @path = "/tmp/picorake_load_test_#{Time.now.to_i}_#{Time.now.usec}.rb"
     $picorake_log = []
   end
 
