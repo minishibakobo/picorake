@@ -267,6 +267,8 @@ To see that what worked before still works, run the tests of an earlier commit (
 $ bin/compat <commit>
 ```
 
+`git config core.hooksPath .githooks` runs both before a push that changes code or tests, and stops the push when either fails. Claude Code enables it by itself.
+
 To run the tests on another PicoRuby commit, such as the one your own VM is built from, name it in `PICORUBY_SHA`. The VMs are built from that commit instead of the one named by `SHA` in `bin/picoruby-vm`.
 
 ```console

@@ -1,0 +1,39 @@
+#!/bin/sh
+# Before a push that changes code or tests: bin/test, then bin/compat with the tests of what is on the remote.
+# Either failing stops the push. Takes about a minute, or a few more when the VMs have to be rebuilt.
+# Enable with: git config core.hooksPath .githooks (Claude Code does it from .claude/settings.json)
+# When a behavior is changed on purpose, bin/compat fails: write the change in README.md, then push with --no-verify
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+changed=
+base=
+while read -r _ local _ remote; do
+  [ "$local" = $zero ] && continue
+  if [ "$remote" = $zero ] || ! git cat-file -e "$remote" 2>/dev/null; then changed=all; continue; fi
+  base=$remote
+  changed="$changed$(git diff --name-only "$remote" "$local")
+"
+done
+printf '%s\n' "$changed" | grep -qE '^(all$|exe/|bin/|mrbgems/|test/|build_config/)' || exit 0
+if [ -n "$(git status --porcelain)" ]; then
+  echo "pre-push: uncommitted changes. The tests would check something other than what is pushed" >&2
+  exit 1
+fi
+if [ -z "${STOCK_PICORUBY:-}" ]; then
+  STOCK_PICORUBY=$(rbenv prefix picoruby-4.1.0 2>/dev/null)/bin/picoruby
+  [ -x "$STOCK_PICORUBY" ] && export STOCK_PICORUBY || unset STOCK_PICORUBY
+fi
+log=$(mktemp)
+check() {
+  if "$@" >"$log" 2>&1 </dev/null; then
+    echo "pre-push: $(basename "$1") passed: $(grep -ao 'success: [0-9]*, failure: [0-9]*, exception: [0-9]*, crash: [0-9]*, crash in loading.*' "$log" | tr '\n' ';')"
+    grep -a "skipped (STOCK" "$log"
+    return 0
+  fi
+  cat "$log"
+  echo "pre-push: $* failed, not pushing (log: $log)" >&2
+  exit 1
+}
+check "$root/bin/test"
+check "$root/bin/compat" "${base:-origin/main}"
+rm -f "$log"
