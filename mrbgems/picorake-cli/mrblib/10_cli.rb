@@ -44,7 +44,7 @@ module Picorake
         elsif arg.start_with?("-")
           return usage_error("invalid option: #{arg}")
         elsif (eq = arg.index("=")) && CLI.env_name?(arg[0, eq])
-          env << [arg[0, eq], arg[(eq + 1)..-1]]
+          env << ["#{arg[0, eq]}", arg[(eq + 1)..-1]]
         else
           targets << CLI.parse_target(arg)
         end

@@ -169,6 +169,12 @@ RAKEFILE
     assert_equal("** Execute (dry run) a\n** Execute (dry run) b\n", output)
   end
 
+  def test_a_long_name_reaches_the_commands
+    write("Rakefile", "task :default do\n  sh \"/usr/bin/printenv\", \"PICORAKE_NAME_LONGER_THAN_27_BYTES\"\nend")
+    output, status = run_cli("PICORAKE_NAME_LONGER_THAN_27_BYTES=value")
+    assert_equal(["/usr/bin/printenv PICORAKE_NAME_LONGER_THAN_27_BYTES\nvalue\n", 0], [output, status])
+  end
+
   def test_name_value_sets_env
     write("Rakefile", <<'RAKEFILE')
 task :show do
