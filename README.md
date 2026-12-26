@@ -1,6 +1,30 @@
 # picorake
 
-A task runner for PicoRuby that reads Rakefiles. The Rakefile is read at run time, so editing it needs no VM rebuild.
+Rakefiles without CRuby. picorake is `rake` for PicoRuby: write tasks the way you know, and run them wherever PicoRuby runs.
+
+```ruby
+desc "Copy the source"
+task default: "build/app.txt"
+
+file "build/app.txt" => "src/app.txt" do |t|
+  sh "mkdir", "-p", "build"
+  sh "cp", "src/app.txt", t.name
+end
+```
+
+```console
+$ picorake
+mkdir -p build
+cp src/app.txt build/app.txt
+$ picorake        # nothing is newer, so nothing runs
+```
+
+- **Nothing to build.** With PicoRuby 4.1.0 or later installed, `exe/picorake` runs as it is. The Rakefile is read at run time.
+- **The same meaning as rake.** Prerequisites, `file` timestamps, namespaces, task arguments, the search in parent directories and `rakelib/*.rake` follow rake. Some of rake is left out, such as `multitask`, `rule` and `FileList`; see [Writing a Rakefile](#writing-a-rakefile).
+- **Small enough for a microcontroller.** The core is plain Ruby for both mruby and mruby/c. Its tests also pass on PicoRuby.wasm and on an ESP32-S3 in QEMU. `sh` needs a POSIX host.
+- **A library too.** An app can define tasks and run them one step at a time, for example from a job queue.
+
+In a project made with [`pico`](https://github.com/minishibakobo/picoruby-selfhost), `pico rake` runs the version of picorake that the project has locked. `pico` is for what every project does, such as `pico test`; the Rakefile is for what only your project does, like the `rails` command and `rake`.
 
 | Part | Contents | Runs on |
 | --- | --- | --- |
