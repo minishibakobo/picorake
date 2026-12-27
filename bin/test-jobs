@@ -1,0 +1,45 @@
+# Read by bin/test and bin/compat, with ROOT set: runs picotest files side by side.
+# A job's output is kept until it is done, so that the outputs do not mix.
+logs=$(mktemp -d)
+pids=
+count=0
+status=0
+trap 'kill $pids 2>/dev/null; exit 130' INT TERM
+trap '' PIPE
+
+# tests VM DIR FILES [LOAD_FILE...]: one job for each of FILES (a pattern) in test/DIR of $TESTS_ROOT
+tests() {
+  vm=$1; dir=$2; files=$3; shift 3
+  for file in "$TESTS_ROOT/test/$dir"/$files; do
+    case $(basename "$file") in *"${PICOTEST_FILTER:-}"*) ;; *) continue ;; esac
+    count=$((count + 1))
+    PICORUBY=$vm PICOTEST_FILE=$file "$HOST_VM" "$ROOT/test/runner.rb" "$TESTS_ROOT" "test/$dir" "$@" >"$logs/$count" 2>&1 &
+    pids="$pids $!"
+  done
+}
+
+# the tests of both VMs' core and command line, and of the picorake command named by PICORAKE
+core_and_cli() {
+  tests "$1" core '*_test.rb' mrbgems/picorake/mrblib/*.rb
+  tests "$1" cli '*_test.rb' mrbgems/picorake/mrblib/*.rb mrbgems/picorake-cli/mrblib/10_cli.rb
+}
+
+host() {
+  support=
+  for file in "$TESTS_ROOT"/test/support/*.rb; do
+    [ -f "$file" ] && support="$support test/support/$(basename "$file")"
+  done
+  tests "$HOST_VM" host "$1" mrbgems/picorake/mrblib/*.rb mrbgems/picorake-spawn/mrblib/*.rb $support
+}
+
+# waits for every job, prints the outputs in the order the jobs started, and sets status
+finish() {
+  done=0
+  for pid in $pids; do
+    done=$((done + 1))
+    wait "$pid" || status=1
+    cat "$logs/$done"
+  done
+  rm -rf "$logs"
+  [ $count -gt 0 ] || { echo "no test file matched" >&2; status=1; }
+}

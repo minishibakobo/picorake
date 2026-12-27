@@ -20,10 +20,15 @@ if vm.to_s.empty?
 end
 
 load_files = ARGV[2..-1].to_a.map { |file| File.join(root, file) }
+# picotest reads each test file in this process too, to list its tests
+load_files.each { |file| load file if file.include?("/test/support/") }
 ENV["RUBY"] = vm
 filter = ENV["PICOTEST_FILTER"]
 filter = nil if filter.to_s.empty?
 tmpdir = IO.popen("mktemp -d", "r") { |io| io.read }.to_s.split("\n").first
-status = Picotest::Runner.new(File.join(root, dir), filter: filter, load_files: load_files, tmpdir: tmpdir).run
+# one file, so that bin/test can run the files side by side
+file = ENV["PICOTEST_FILE"].to_s
+entries = file.empty? ? nil : [file]
+status = Picotest::Runner.new(File.join(root, dir), filter: filter, entries: entries, load_files: load_files, tmpdir: tmpdir).run
 IO.popen("rm -rf '#{tmpdir}'", "r") { |io| io.read }
 exit status

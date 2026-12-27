@@ -9,16 +9,31 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/vendor/ccache
+      CCACHE_MAXSIZE: 100M
     steps:
       - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
 
+      # the key is the id of everything the VMs are made from, the compiler and Ruby included
+      - id: vm
+        run: echo "id=$(bin/picoruby-vm id)" >> "$GITHUB_OUTPUT"
+
+      # Without the same id, an earlier cache gives the PicoRuby checkout and ccache's objects.
+      # bin/picoruby-vm sees that the VMs in it are not of these sources and builds them again
       - uses: actions/cache@v6
         with:
-          path: |
-            vendor/picoruby
-            vendor/.picoruby-vm-sha
-          key: picoruby-vm-${{ runner.os }}-${{ hashFiles('.ruby-version', 'bin/picoruby-vm', 'build_config/**', 'mrbgems/**') }}
+          path: vendor
+          key: picoruby-vm-${{ runner.os }}-${{ runner.arch }}-${{ steps.vm.outputs.id }}
+          restore-keys: picoruby-vm-${{ runner.os }}-${{ runner.arch }}-
+
+      # ccache's own release: apt takes half a minute for it
+      - run: |
+          curl -sSfL -o "$RUNNER_TEMP/ccache.tar.xz" https://github.com/ccache/ccache/releases/download/v4.12.1/ccache-4.12.1-linux-x86_64.tar.xz
+          echo "742e6a6e17c0a060046874eece2949b221c228e1119698a4c6e0b096cbc87152  $RUNNER_TEMP/ccache.tar.xz" | sha256sum -c
+          tar -xJf "$RUNNER_TEMP/ccache.tar.xz" -C "$RUNNER_TEMP" --strip-components 1 --wildcards '*/ccache'
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
       - run: bin/test

@@ -1,7 +1,11 @@
 #!/bin/sh
 set -eu
 
-SHA="${PICORUBY_SHA:-09dbb9d040f47916896aae265a44b62241381e14}"
+PINNED=09dbb9d040f47916896aae265a44b62241381e14
+SHA="${PICORUBY_SHA:-$PINNED}"
+# The submodules build_config/host.rb needs at PINNED. Another commit gets all of its submodules
+SUBMODULES="mrbgems/mruby-bin-mrbc mrbgems/mruby-compiler mrbgems/picoruby-machine/lib/estalloc
+  mrbgems/picoruby-mruby/lib/mruby mrbgems/picoruby-mrubyc/lib/mrubyc"
 REPO="https://github.com/picoruby/picoruby.git"
 CONFIG_REL="build_config/host.rb"
 
@@ -22,22 +26,47 @@ mrbgems_hash() {
   done) | sha256_stdin
 }
 
-build_id() { printf '%s:%s:%s' "$SHA" "$(sha256_stdin < "$CONFIG")" "$(mrbgems_hash)"; }
+# Everything the VMs are made from, by content: a newer time alone rebuilds nothing.
+# The variables are those that mruby's build and the compiler read.
+build_id() {
+  {
+    echo "$SHA"
+    cat "$CONFIG" "$ROOT/bin/picoruby-vm"
+    mrbgems_hash
+    uname -sm
+    ruby -v
+    ${CC:-gcc} --version
+    for name in CC CXX LD AR YACC CFLAGS CXXFLAGS LDFLAGS CPATH C_INCLUDE_PATH LIBRARY_PATH SDKROOT MACOSX_DEPLOYMENT_TARGET; do
+      eval "printf '%s=%s\n' $name \"\${$name-}\""
+    done
+  } 2>&1 | sha256_stdin
+}
+
+changes() { git -C "$DIR" status --porcelain --ignore-submodules=none 2>&1; }
 
 stale() {
   [ -f "$BINARY" ] || return 0
   [ -f "$FEMTORUBY" ] || return 0
   [ -f "$STAMP" ] || return 0
+  [ "$(git -C "$DIR" rev-parse HEAD 2>/dev/null)" = "$SHA" ] || return 0
+  [ -z "$(changes)" ] || return 0
   [ "$(cat "$STAMP")" = "$(build_id)" ] && return 1
   return 0
+}
+
+submodules() {
+  if [ "$SHA" = "$PINNED" ]; then
+    git -C "$DIR" submodule "$@" $SUBMODULES
+  else
+    git -C "$DIR" submodule "$@" --recursive
+  fi
 }
 
 checkout_complete() {
   [ -e "$DIR/.git" ] || return 1
   git -C "$DIR" rev-parse --verify -q HEAD >/dev/null 2>&1 || return 1
-  porcelain=$(git -C "$DIR" status --porcelain 2>&1) || return 1
-  [ -z "$porcelain" ] || return 1
-  status=$(git -C "$DIR" submodule status --recursive 2>&1) || return 1
+  [ -z "$(changes)" ] || return 1
+  status=$(submodules status 2>&1) || return 1
   case "$status" in -*|*"
 -"*) return 1 ;;
   esac
@@ -45,43 +74,54 @@ checkout_complete() {
 
 pinned_remote() { [ "$(git -C "$DIR" remote get-url origin 2>&1)" = "$REPO" ]; }
 
-clone() {
-  mkdir -p "$(dirname "$DIR")"
-  git -C "$ROOT" clone --no-checkout --depth 1 "$REPO" "$DIR"
+fetch() {
   git -C "$DIR" fetch --depth 1 origin "$SHA"
   git -C "$DIR" checkout --quiet "$SHA"
 }
 
 ensure() {
   stale || return 0
+  id=$(build_id) # of the sources as they are when the build starts
   echo "building PicoRuby $SHA into $DIR" >&2
-  if ! { checkout_complete && pinned_remote; }; then rm -rf "$DIR"; fi
-  [ -e "$DIR/.git" ] || clone
-  if [ "$(git -C "$DIR" rev-parse HEAD)" != "$SHA" ]; then
-    git -C "$DIR" fetch --depth 1 origin "$SHA"
-    git -C "$DIR" checkout --quiet "$SHA"
+  if [ -f "$STAMP" ] && [ -e "$DIR/.git" ] && [ -n "$(changes)" ]; then
+    echo "$DIR was changed after it was built. Take the changes back, or remove the directory" >&2
+    exit 1
   fi
+  if ! { checkout_complete && pinned_remote; }; then rm -rf "$DIR"; fi
+  if [ ! -e "$DIR/.git" ]; then
+    git init --quiet "$DIR"
+    git -C "$DIR" remote add origin "$REPO"
+  fi
+  [ "$(git -C "$DIR" rev-parse --verify -q HEAD)" = "$SHA" ] || fetch
   actual=$(git -C "$DIR" rev-parse HEAD)
   if [ "$actual" != "$SHA" ]; then
     echo "picoruby commit mismatch: expected $SHA / actual $actual" >&2
     exit 1
   fi
-  git -C "$DIR" submodule update --init --depth 1 --recursive
-  rm -rf "$DIR/build"
+  submodules update --init --depth 1 --jobs 8
+  rm -rf "$DIR/build" "$STAMP"
   if git -C "$DIR" cat-file -e HEAD:build/.gitignore 2>/dev/null; then
     git -C "$DIR" checkout --quiet -- build/.gitignore
   fi
-  (cd "$DIR" && CONFIG="$CONFIG" rake)
-  mkdir -p "$(dirname "$STAMP")"
-  build_id > "$STAMP"
+  # ccache answers by the content of the compiler, its options and the files it reads
+  if command -v ccache >/dev/null 2>&1; then
+    case "${CC:-}" in
+      *ccache*) ;;
+      *) export CC="ccache ${CC:-gcc}" ;;
+    esac
+    export CCACHE_COMPILERCHECK=content CCACHE_SLOPPINESS=
+  fi
+  (cd "$DIR" && CONFIG="$CONFIG" rake -m -j "$(getconf _NPROCESSORS_ONLN)")
+  echo "$id" > "$STAMP"
 }
 
 case "${1:-}" in
   ensure) ensure ;;
   stale) stale ;;
+  id) build_id ;;
   sha) echo "$SHA" ;;
   binary) echo "$BINARY" ;;
   femtoruby) echo "$FEMTORUBY" ;;
   dir) echo "$DIR" ;;
-  *) echo "usage: picoruby-vm ensure|stale|sha|binary|femtoruby|dir" >&2; exit 2 ;;
+  *) echo "usage: picoruby-vm ensure|stale|id|sha|binary|femtoruby|dir" >&2; exit 2 ;;
 esac
