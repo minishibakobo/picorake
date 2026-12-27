@@ -1,0 +1,18 @@
+require "timeout"
+
+task :default do
+  p Timeout.timeout(5) { 1 + 1 }
+  pid = spawn("sleep", "20")
+  begin
+    Timeout.timeout(0.3) { Process.wait2(pid).last }
+  rescue Timeout::Error => e
+    puts e.message
+    Process.kill(:KILL, pid)
+    p Process.wait2(pid).last.success?
+  end
+  begin
+    Timeout.timeout(5) { raise ArgumentError, "from the block" }
+  rescue ArgumentError => e
+    puts e.message
+  end
+end

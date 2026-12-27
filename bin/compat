@@ -21,7 +21,7 @@ for vm in "$HOST_VM" "$FEMTORUBY"; do
   run "$vm" core mrbgems/picorake/mrblib/*.rb
   run "$vm" cli mrbgems/picorake/mrblib/*.rb mrbgems/picorake-cli/mrblib/10_cli.rb
 done
-export PICORAKE="$(dirname "$HOST_VM")/picorake" PICORAKE_VM="$HOST_VM"
+export PICORAKE="$(dirname "$HOST_VM")/picorake" PICORAKE_VM="$HOST_VM" PICORAKE_TEST_VM="$HOST_VM" PICORAKE_TESTS="$old/test"
 run "$HOST_VM" host mrbgems/picorake/mrblib/*.rb mrbgems/picorake-spawn/mrblib/*.rb
 [ $status = 0 ] && echo "compat: the tests of $REF pass on this code" || echo "compat: the tests of $REF FAIL on this code" >&2
 exit $status

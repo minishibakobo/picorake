@@ -1,0 +1,9 @@
+# How the Rakefiles of PicoRuby's gems run their picotest suite
+VM = ENV["PICORAKE_TEST_VM"]
+
+task :default do
+  require File.expand_path("../../../../mrbgems/picoruby-picotest/mrblib/picotest.rb", VM)
+  ENV["RUBY"] = VM
+  failures = Picotest::Runner.new("#{__dir__}/test", tmpdir: __dir__).run
+  exit 1 unless failures.zero?
+end

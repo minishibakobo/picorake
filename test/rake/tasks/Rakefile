@@ -1,0 +1,35 @@
+directory "build/deep"
+
+file "build/deep/out.txt" => ["build/deep", "in.txt"] do |t|
+  puts "building #{t.name}"
+  File.write(t.name, File.read("in.txt"))
+end
+
+task :once do
+  puts "once"
+end
+
+task default: "build/deep/out.txt" do
+  Rake::Task["once"].invoke
+  Rake::Task["once"].invoke
+  Rake::Task[:once].reenable
+  Rake::Task["once"].invoke
+  puts Rake::Task.task_defined?("once"), Rake::Task.task_defined?("nothing")
+  File.write("build/deep/newer", "")
+  Rake::Task["build/deep/out.txt"].reenable
+  Rake::Task["build/deep/out.txt"].invoke
+end
+
+task :late do
+  puts "late"
+end
+Rake::Task["default"].enhance([:late])
+
+namespace :a do
+  task(:b, [:x]) { |t, args| puts "#{t.name} #{args[:x]}" }
+end
+task(:args) { Rake::Task["a:b"].invoke("given") }
+
+task :undefined do
+  Rake::Task["nothing"].invoke
+end

@@ -1,0 +1,9 @@
+require "rake/clean"
+
+CLEAN.include("*.o", "tmp/**/*.log")
+CLOBBER.include("out")
+
+task :default do
+  mkdir_p %w[out tmp/a]
+  %w[x.o y.o out/file tmp/a/b.log tmp/keep old.bak note~].each { |f| touch f }
+end

@@ -1,0 +1,45 @@
+require "fileutils"
+
+task default: %i[make copy remove within]
+
+task :make do
+  mkdir_p "a/b"
+  FileUtils.mkdir_p ["c", "d/e"]
+  mkdir_p "logs", verbose: false
+  mkdir_p "shown", verbose: true
+  File.write("a/run.sh", "#!/bin/sh\necho ran $1\n")
+  File.chmod(0755, "a/run.sh")
+  touch "a/b/stamp"
+end
+
+task copy: :make do
+  cp "a/run.sh", "c/run.sh"
+  cp %w[a/run.sh a/b/stamp], "d"
+  cp_r "a", "whole"
+  FileUtils.cp_r "a/.", "c"
+  FileUtils.cp_r "a", "d/e"
+  sh "c/run.sh", "copied"
+  File.symlink("../a/run.sh", "c/link")
+  cp_r "c", "linked"
+  puts File.symlink?("linked/link")
+end
+
+task remove: :copy do
+  rm_f "no such file"
+  FileUtils.rm_f ["d/stamp", "d/no such file"]
+  rm_rf "whole/b"
+  FileUtils.rm_rf "no such dir"
+  FileUtils.remove_entry "d/e"
+  FileUtils.rm_rf %w[logs shown]
+  begin
+    cp "no such file", "x"
+  rescue StandardError
+    puts "cp raised"
+  end
+end
+
+task within: :remove do
+  before = Dir.pwd
+  puts FileUtils.cd("a") { Dir.pwd.delete_prefix(before) }
+  puts Dir.pwd == before
+end

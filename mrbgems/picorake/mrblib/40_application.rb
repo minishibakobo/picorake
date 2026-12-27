@@ -97,6 +97,10 @@ module Picorake
       @invoked[task.name] = true
     end
 
+    def forget_invoked(task)
+      @invoked.delete(task.name) if @invoked
+    end
+
     def load(path)
       Object.include(Picorake::DSL) unless Object.ancestors.include?(Picorake::DSL)
       return super(path) unless RUBY_ENGINE == "mruby/c"

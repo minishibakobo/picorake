@@ -1,0 +1,16 @@
+require "tmpdir"
+
+task :default do
+  dir = Dir.mktmpdir
+  puts Dir.exist?(dir)
+  puts `ls -ld #{dir}`[0, 10]
+  rm_rf dir, verbose: false
+  puts Dir.exist?(dir)
+  puts File.basename(Dir.mktmpdir("name-") { |d| File.write("#{d}/f", ""); d }).start_with?("name-")
+  gone = nil
+  begin
+    Dir.mktmpdir { |d| gone = d; raise "stop" }
+  rescue RuntimeError => e
+    puts e.message, Dir.exist?(gone)
+  end
+end

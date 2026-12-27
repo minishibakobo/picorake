@@ -20,7 +20,7 @@ $ picorake        # nothing is newer, so nothing runs
 ```
 
 - **Nothing to build.** With PicoRuby 4.1.0 or later installed, `exe/picorake` runs as it is. The Rakefile is read at run time.
-- **The same meaning as rake.** Prerequisites, `file` timestamps, namespaces, task arguments, the search in parent directories and `rakelib/*.rake` follow rake. Some of rake is left out, such as `multitask`, `rule` and `FileList`; see [Writing a Rakefile](#writing-a-rakefile).
+- **The same meaning as rake.** Prerequisites, `file` timestamps, namespaces, task arguments, the search in parent directories and `rakelib/*.rake` follow rake. Some of rake is left out, such as `multitask` and `rule`; see [Writing a Rakefile](#writing-a-rakefile).
 - **Small enough for a microcontroller.** The core is plain Ruby for both mruby and mruby/c. Its tests also pass on PicoRuby.wasm and on an ESP32-S3 in QEMU. `sh` needs a POSIX host.
 - **A library too.** An app can define tasks and run them one step at a time, for example from a job queue.
 
@@ -30,9 +30,10 @@ In a project made with [`pico`](https://github.com/minishibakobo/picoruby-selfho
 | --- | --- | --- |
 | `mrbgems/picorake` | The core: DSL, tasks, prerequisite resolution, `plan` | mruby (picoruby), mruby/c (femtoruby) |
 | `mrbgems/picorake-cli` | `Picorake::CLI`, the command line that `picorake` runs | mruby (picoruby), mruby/c (femtoruby) |
+| `mrbgems/picorake-stdlib` | What Rakefiles use of CRuby's standard library and of rake's own API: `FileUtils`, `Open3`, `Rake::TestTask` and others | mruby on a POSIX host |
 | `mrbgems/picorake-spawn` | `Picorake::Spawn`, which starts external commands from an argv without a shell | mruby on a POSIX host |
 | `exe/picorake` | The `picorake` command and `sh`, with no VM to build | An installed PicoRuby 4.1.0 or later |
-| `mrbgems/picorake-bin` | The `picorake` command and `sh`, with the three gems above | mruby on a POSIX host |
+| `mrbgems/picorake-bin` | The `picorake` command and `sh`, with the gems above | mruby on a POSIX host |
 | `bin/r2p2-files` | Writes `/bin/picorake` for the R2P2 shell | R2P2-ESP32 on mruby |
 
 ## Writing a Rakefile
@@ -61,9 +62,48 @@ end
 - An argument is passed to a prerequisite only when the prerequisite declares an argument with the same name
 - A `file` task runs when its file is missing or when any prerequisite is newer than it. A prerequisite with no task is treated as an empty `file` task when its file exists
 - Inside a `namespace`, prerequisites are looked up from the inner scope outward. `^` starts the lookup one scope out, and `rake:` starts it at the top level
-- Load other Ruby files with an absolute path, such as `require "#{Dir.pwd}/lib/helper"`
+- Load other Ruby files with `require_relative`, or with an absolute path, such as `require "#{Dir.pwd}/lib/helper"`
 - Files matching `rakelib/*.rake` next to the Rakefile are read after it, in name order. A Rakefile that also loads them itself defines their actions twice, as in rake
-- Not supported: `multitask` and `-j`, `rule`, `FileList`, `import`, `directory`, `clean`
+- `exit` and `abort` in a task end the run with their status, as in rake
+- Not supported: `multitask` and `-j`, `rule`, `import`
+
+### Rakefiles written for rake
+
+On a POSIX host, picorake also has what Rakefiles commonly take from rake and from CRuby's standard library, so many Rakefiles written for rake run unchanged. `test/rake` holds Rakefiles that must do the same under CRuby's rake and under picorake.
+
+| From | What is there |
+| --- | --- |
+| rake | `Rake::Task[name]` with `invoke`, `reenable` and `enhance`, `Rake::Task.task_defined?`, `directory`, `ruby`, `mkdir_p`, `touch`, `cp`, `cp_r`, `rm_r`, `rm_f`, `rm_rf`, `cd`, `sh` with a Hash of environment variables first |
+| `rake/testtask` | `Rake::TestTask` with `libs`, `test_files`, `pattern`, `warning`, `verbose`, `ruby_opts`, `options`, `description`, `deps`, and `TEST=` and `TESTOPTS=` |
+| `rake/clean` | `CLEAN`, `CLOBBER` and their tasks |
+| `FileList` | `FileList[pattern, ...]`, `include`, and what `Enumerable` has |
+| `fileutils` | `FileUtils.mkdir_p`, `touch`, `cp`, `cp_r`, `rm_r`, `rm_f`, `rm_rf`, `remove_entry`, `cd`, with `verbose:` |
+| `open3` | `capture2`, `capture2e`, `capture3` |
+| `tmpdir`, `shellwords`, `timeout` | `Dir.mktmpdir`, `Dir.tmpdir`; `Shellwords.split`, `escape`, `join`, `String#shellescape`, `Array#shelljoin`; `Timeout.timeout` |
+| Core | `abort`, `chdir:` for `system` and `spawn`, an Array for `IO.popen`, an environment for `exec`, `File.foreach` without a block |
+
+`json`, `digest`, `yaml`, `etc`, `Struct`, `Thread` and the like come from the PicoRuby that runs picorake. An installed PicoRuby 4.1.0 has them; the built command has only the gems of its build config.
+
+`RbConfig.ruby`, `RbConfig::CONFIG["bindir"]`, `FileUtils::RUBY` and `Rake::TestTask` name the first `ruby` on `PATH` that is not PicoRuby, because Rakefiles use them to run what needs CRuby, such as minitest. When there is none, they name what PicoRuby gives. `RUBY_PLATFORM` is in lower case, as in CRuby.
+
+What is left out can be written another way, which rake runs too:
+
+| Instead of | Write |
+| --- | --- |
+| `sh "cd dir && make"` | `sh "make", chdir: "dir"` |
+| `sh "git clone #{url} #{dir}"` | `sh "git", "clone", url, dir` |
+| `sh "a \| b > c"`, and any other shell syntax | `sh "sh", "-c", "a \| b > c"` |
+| `sh(...) { \|ok, status\| ... }`, `sh ..., verbose: false` | `ok = system(...)` |
+| `FileUtils.mv`, `ln_s`, `install` | `sh "mv", from, to` |
+| `list.exclude(...)`, `list.ext(...)`, `pathmap` | `list.reject { ... }`, `list.map { ... }` |
+| `rule ".o" => ".c"` | `Dir["*.c"].each { \|c\| file(c.sub(/c$/, "o") => c) { ... } }` |
+| `import "x.rake"` | Put it in `rakelib/`, or `require_relative` it |
+| `multitask a: [:b, :c]` | `task a: [:b, :c]` |
+| `Open3.capture2(..., stdin_data: text)` | `IO.popen([...], "r+") { \|io\| io.write(text); io.close_write; io.read }` |
+| `spawn(..., pgroup: true)` | No replacement. Run that task with CRuby's rake |
+| `require "bundler/setup"`, gems | Start CRuby: `sh "bundle", "exec", "ruby", "script.rb"` |
+
+A `sh` in picorake gives the command an empty stdin, so start an interactive command with `system`.
 
 ## The picorake command
 
@@ -151,7 +191,7 @@ The R2P2 shell has no `sh`. `file` tasks use the file system's modification time
 
 The PicoRuby commit and the CRuby version are chosen by your build, not by picorake. To check picorake on your PicoRuby commit, run its tests with `PICORUBY_SHA` (see Development).
 
-Add `picorake-bin` to your PicoRuby build config to get the `picorake` command and `Picorake::Spawn`. It brings `picorake-cli`, `picorake-spawn` and `picorake` from the same picorake commit. Name that commit in `checksum_hash`.
+Add `picorake-bin` to your PicoRuby build config to get the `picorake` command and `Picorake::Spawn`. It brings `picorake-cli`, `picorake-stdlib`, `picorake-spawn` and `picorake` from the same picorake commit. Name that commit in `checksum_hash`.
 
 ```ruby
 conf.gem github: "minishibakobo/picorake", path: "mrbgems/picorake-bin", checksum_hash: "<picorake commit>"
@@ -244,7 +284,7 @@ On mruby/c:
 
 `sh` and `Picorake::Spawn` start external commands without a shell. Commands are looked up on `PATH`. On a VM without `Picorake::Spawn`, `sh` runs on `Kernel#system`, and `timeout_ms:` raises `ArgumentError`.
 
-`sh` takes the command and each argument as separate strings. It prints the command line to stderr, runs it, and raises `Picorake::Error` when the exit status is not 0. A single string that contains whitespace raises `ArgumentError`.
+`sh` takes the command and each argument as separate strings, after an optional Hash of environment variables, where nil removes one. It prints the command line to stderr, runs it, and raises `Picorake::Error` when the exit status is not 0. A single string that contains whitespace raises `ArgumentError`.
 
 ```ruby
 sh "git", "fetch", "origin"
@@ -277,7 +317,7 @@ A command that cannot be started raises `Picorake::Spawn::Error`. When a `stdin_
 $ bin/test
 ```
 
-`bin/test` builds the VMs, then runs `test/core` and `test/cli` on both the mruby and mruby/c VMs and `test/host` on the mruby VM.
+`bin/test` builds the VMs, then runs `test/core` and `test/cli` on both the mruby and mruby/c VMs and `test/host` on the mruby VM. `test/host/rake_cli_test.rb` runs the Rakefiles of `test/rake` under the `rake` on `PATH` and under picorake, and compares the output, the exit status and the files.
 
 To run the command-line tests on `exe/picorake` too, name an installed PicoRuby that has no picorake gems in `STOCK_PICORUBY`.
 

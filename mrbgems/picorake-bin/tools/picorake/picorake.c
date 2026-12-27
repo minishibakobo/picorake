@@ -47,20 +47,27 @@ main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
+  /* The task's proc holds the irep now, and at_exit blocks made from it still
+     run while the state is closed */
+  mrb_irep_decref(vm, (mrb_irep *)irep);
+
   int status = EXIT_SUCCESS;
   mrb_task_run(vm);
   mrb_vm_ci_env_clear(vm, vm->c->cibase);
+  if (!vm->exc) {
+    mrb_value result = mrb_task_value(vm, task);
+    if (mrb_exception_p(result)) vm->exc = mrb_obj_ptr(result);
+  }
   if (vm->exc) {
-    MRB_EXC_CHECK_EXIT(vm, vm->exc);
-    mrb_print_error(vm);
-    status = EXIT_FAILURE;
+    if (MRB_EXC_EXIT_P(vm->exc)) {
+      status = MRB_EXC_EXIT_STATUS(vm, vm->exc);
+    }
+    else {
+      mrb_print_error(vm);
+      status = EXIT_FAILURE;
+    }
   }
-  mrb_value result = mrb_task_value(vm, task);
-  if (mrb_exception_p(result)) {
-    vm->exc = mrb_obj_ptr(result);
-    MRB_EXC_CHECK_EXIT(vm, vm->exc);
-    mrb_print_error(vm);
-    status = EXIT_FAILURE;
-  }
+  mrc_ccontext_free(cc);
+  mrb_close(vm); /* runs the at_exit blocks */
   return status;
 }

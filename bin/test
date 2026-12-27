@@ -9,6 +9,7 @@ fi
 HOST_VM=$PICORUBY
 PICORAKE="$(dirname "$HOST_VM")/picorake"
 export PICORAKE
+export PICORAKE_TEST_VM="$HOST_VM" PICORAKE_TESTS="$ROOT/test"
 cd "$ROOT"
 trap '' PIPE
 status=0
