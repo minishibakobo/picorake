@@ -21,6 +21,11 @@ class RakeStdlibCliTest < Picotest::Test
     assert_equal(0, assert_same_as_rake("timeout")[0][1])
   end
 
+  def test_env_reaches_the_commands
+    results = assert_same_as_rake("env")
+    assert_equal([0, 9], [results[0][1], results[0][2].split("\n", -1).size - 1])
+  end
+
   def test_system_spawn_and_popen
     assert_equal(0, assert_same_as_rake("process")[0][1])
   end
