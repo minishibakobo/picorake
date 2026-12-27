@@ -317,7 +317,7 @@ A command that cannot be started raises `Picorake::Spawn::Error`. When a `stdin_
 $ bin/test
 ```
 
-`bin/test` builds the VMs when they are not of the present sources, then runs `test/core` and `test/cli` on both the mruby and mruby/c VMs and `test/host` on the mruby VM. `test/host/rake_cli_test.rb` runs the Rakefiles of `test/rake` under the `rake` on `PATH` and under picorake, and compares the output, the exit status and the files.
+`bin/test` starts with `bin/static`, which runs RuboCop's Lint on the code for CRuby and compiles the code for PicoRuby with its `mrbc`. RuboCop comes from the `Gemfile`; picorake itself needs no gem. Then it builds the VMs when they are not of the present sources, then runs `test/core` and `test/cli` on both the mruby and mruby/c VMs and `test/host` on the mruby VM. `test/host/rake_cli_test.rb` runs the Rakefiles of `test/rake` under the `rake` on `PATH` and under picorake, and compares the output, the exit status and the files.
 
 The test files run side by side, and each output is printed whole. `PICOTEST_FILTER=<part of a file name>` runs only the files it names. `bin/picoruby-vm` builds again when the content of a source, the PicoRuby commit, the build config, the compiler, its settings or the CRuby version differs, not when only a time does. Install [ccache](https://ccache.dev) to build in seconds after the first time.
 

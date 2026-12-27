@@ -4,6 +4,8 @@
 # Enable with: git config core.hooksPath .githooks (Claude Code does it from .claude/settings.json)
 # When a behavior is changed on purpose, bin/compat fails: write the change in README.md, then push with --no-verify
 root=$(git rev-parse --show-toplevel)
+# git names this repository in the environment of a hook. The tests make others
+unset $(git rev-parse --local-env-vars)
 zero=0000000000000000000000000000000000000000
 changed=
 base=
@@ -14,7 +16,7 @@ while read -r _ local _ remote; do
   changed="$changed$(git diff --name-only "$remote" "$local")
 "
 done
-printf '%s\n' "$changed" | grep -qE '^(all$|exe/|bin/|mrbgems/|test/|build_config/)' || exit 0
+printf '%s\n' "$changed" | grep -qE '^(all$|Gemfile|\.rubocop|\.githooks/|exe/|bin/|mrbgems/|test/|build_config/)' || exit 0
 if [ -n "$(git status --porcelain)" ]; then
   echo "pre-push: uncommitted changes. The tests would check something other than what is pushed" >&2
   exit 1

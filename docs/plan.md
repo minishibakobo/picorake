@@ -140,7 +140,8 @@ mrbgems/
   picorake-bin/    hostの実行fileとsh
 exe/picorake       入っているPicoRubyで、mrbgems/のRubyを読んで動くCLI。VMを焼かない
 build_config/      CLIのVM(mruby)と、testに使うfemtoruby(mruby/c)を焼く構成
-bin/               PicoRubyを固定commitで取ってVMを焼く(picoruby-vm)、testをfileごとに並べて回す(test、test-jobs)、R2P2のshellに置くfileを書く(r2p2-files)
+bin/               PicoRubyを固定commitで取ってVMを焼く(picoruby-vm)、testをfileごとに並べて回す(test、test-jobs)、R2P2のshellに置くfileを書く(r2p2-files)、走らせずに調べる(static)
+Gemfile            bin/staticのRuboCopの版。picorakeもVMのbuildもgemを使わない
 test/core/         芯のpicotest。mrubyとmruby/cの両方で回す
 test/cli/          CLIを同じVMの中で続けて呼ぶpicotest。mrubyとmruby/cの両方で回す
 test/host/         picorakeコマンドとspawnのpicotest。mrubyで回す

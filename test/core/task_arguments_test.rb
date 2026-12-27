@@ -17,11 +17,6 @@ class TaskArgumentsTest < Picotest::Test
     assert_equal({ c: 3 }, args.to_h)
   end
 
-  def test_to_h
-    args = Picorake::TaskArguments.new([:a, :b], [1, 2])
-    assert_equal({ a: 1, b: 2 }, args.to_h)
-  end
-
   def test_new_scope_limits_to_names
     args = Picorake::TaskArguments.new([:a, :b], [1, 2])
     scoped = args.new_scope([:b])

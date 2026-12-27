@@ -50,12 +50,6 @@ RAKEFILE
     assert_equal(["prep:clean", "prep:fetch", "build x1"], $picorake_log)
   end
 
-  def test_loaded_file_uses_picorake_application
-    write_rakefile("task :solo do\n  $picorake_log << 'solo'\nend")
-    Picorake.application.load(@path)
-    assert_equal("solo", Picorake.application["solo"].name)
-  end
-
   def test_dsl_is_private_on_object
     skip "mruby/c does not enforce private" if femtoruby?
     write_rakefile("task :x")

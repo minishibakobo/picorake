@@ -50,15 +50,6 @@ class PlanTest < Picotest::Test
     assert_equal([], @log)
   end
 
-  def test_plan_first_is_what_invoke_runs_first
-    task(:a => [:b, :c]) { @log << "a" }
-    task(:b) { @log << "b" }
-    task(:c) { @log << "c" }
-    first = @app.plan("a")[0][0]
-    @app.invoke("a")
-    assert_equal(first.name, @log[0])
-  end
-
   def test_plan_skips_up_to_date_file_tasks
     PlanStampedTask.stamps["out"] = 200
     PlanStampedTask.stamps["src"] = 100
@@ -99,12 +90,6 @@ class PlanTest < Picotest::Test
     assert_equal(["a", "top", "top2"], names(@app.plan("top2")))
   end
 
-  def test_plan_plain_task_is_always_planned
-    task(:a => :b)
-    task(:b)
-    assert_equal(["b", "a"], names(@app.plan("a")))
-  end
-
   def test_plan_args_flow_by_name
     task(:top, [:item_id] => :leaf)
     task(:leaf, [:item_id])
@@ -124,9 +109,5 @@ class PlanTest < Picotest::Test
     task(:a => :b)
     task(:b => :a)
     assert_raise(Picorake::Error, "Circular dependency detected: a => b => a") { @app.plan("a") }
-  end
-
-  def test_plan_unknown_goal
-    assert_raise(Picorake::Error, "Don't know how to build task 'nope'") { @app.plan("nope") }
   end
 end

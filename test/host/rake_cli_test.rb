@@ -14,8 +14,8 @@ class RakeCliTest < Picotest::Test
   def test_messages_of_abort_and_sh_go_to_stderr
     dir = "#{ENV["PICORAKE_TESTS"]}/rake"
     output, status = Picorake::Spawn.run([ENV["PICORAKE"], "abort"], chdir: "#{dir}/exits")
-    assert_equal(["the message\n", 1], [output, status])
+    assert_equal(["before\nthe message\n", 1], [output, status])
     output, _status = Picorake::Spawn.run([ENV["PICORAKE"], "fails"], chdir: "#{dir}/sh")
-    assert_equal("A=1 sh -c exit 5\npicorake aborted!\nCommand failed with status (5): A=1 sh -c exit 5\n", output)
+    assert_equal("A=1 sh -c echo before; exit 5\nbefore\npicorake aborted!\nCommand failed with status (5): A=1 sh -c echo before; exit 5\n", output)
   end
 end

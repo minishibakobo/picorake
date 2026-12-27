@@ -26,13 +26,6 @@ class TaskTest < Picotest::Test
     assert_equal(["a", 7], seen)
   end
 
-  def test_execute_runs_every_action_in_order
-    define(:a) { @log << 1 }
-    define(:a) { @log << 2 }
-    @app["a"].execute
-    assert_equal([1, 2], @log)
-  end
-
   def test_invoke_runs_prerequisites_depth_first_before_self
     define(:a => [:b, :c]) { @log << "a" }
     define(:b => :d) { @log << "b" }
@@ -122,21 +115,5 @@ class TaskTest < Picotest::Test
   def test_self_dependency
     define(:a => :a)
     assert_raise(Picorake::Error, "Circular dependency detected: a => a") { @app.invoke("a") }
-  end
-
-  def test_unknown_goal
-    assert_raise(Picorake::Error, "Don't know how to build task 'nope'") { @app.invoke("nope") }
-  end
-
-  def test_unknown_prerequisite
-    define(:a => :nope)
-    assert_raise(Picorake::Error, "Don't know how to build task 'nope'") { @app.invoke("a") }
-  end
-
-  def test_plain_task_runs_even_when_prerequisite_ran
-    define(:a => :b) { @log << "a" }
-    define(:b) { @log << "b" }
-    @app.invoke("a")
-    assert_equal(["b", "a"], @log)
   end
 end

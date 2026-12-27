@@ -6,13 +6,16 @@
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REF=${1:-origin/main}
-if "$ROOT/bin/picoruby-vm" stale; then echo "bin/compat: the VM is older than mrbgems/. Run bin/test first" >&2; exit 2; fi
+stale=0
+"$ROOT/bin/picoruby-vm" stale || stale=$?
+[ $stale = 1 ] || { echo "bin/compat: the VM is not known to be of these sources. Run bin/test first" >&2; exit 2; }
 HOST_VM=$("$ROOT/bin/picoruby-vm" binary)
 FEMTORUBY=$("$ROOT/bin/picoruby-vm" femtoruby)
 old=$(mktemp -d)
 trap 'rm -rf "$old"' EXIT
 git -C "$ROOT" archive "$REF" test | tar -x -C "$old"
-ln -s "$ROOT/mrbgems" "$old/mrbgems"
+# copies, because tests may write to what they find next to test/
+cp -R "$ROOT/bin" "$ROOT/build_config" "$ROOT/mrbgems" "$ROOT/.githooks" "$old"
 TESTS_ROOT=$old
 cd "$ROOT"
 . "$ROOT/bin/test-jobs"
