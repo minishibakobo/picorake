@@ -1,0 +1,10 @@
+task(:exit3) { puts "before"; exit 3 }
+task(:exit0) { exit 0 }
+task(:exit_false) { exit false }
+task(:abort) { abort "the message" }
+task(:raise) { raise "the message" }
+task(:next) { next puts("skipped") if true; puts "not reached" }
+
+FAILURES = []
+at_exit { abort "failed: #{FAILURES.join(", ")}" unless FAILURES.empty? }
+task(:at_exit) { FAILURES << "one" }

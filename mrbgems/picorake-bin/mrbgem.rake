@@ -10,6 +10,7 @@ MRuby::Gem::Specification.new('picorake-bin') do |spec|
   spec.add_dependency 'picoruby-env'
   spec.add_dependency 'picoruby-require'
   spec.add_dependency 'picorake-cli', gemdir: "#{dir}/../picorake-cli"
+  spec.add_dependency 'picorake-stdlib', gemdir: "#{dir}/../picorake-stdlib"
   spec.add_dependency 'picorake-spawn', gemdir: "#{dir}/../picorake-spawn"
 
   commit = IO.popen(["git", "-C", dir, "log", "-1", "--format=%h"], err: File::NULL, &:read).strip

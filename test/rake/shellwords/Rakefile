@@ -1,0 +1,14 @@
+require "shellwords"
+
+task :default do
+  ["a b", "", "it's", "$HOME;ls", "日本語", "line\nbreak", "a-b_c/d.e,f:g@h=i+j%k~"].each { |word| puts word.shellescape }
+  puts ["git", "commit", "-m", "a b"].shelljoin
+  p Shellwords.split("a 'b c' \"d $e \\\" f\" g\\ h  i''j\t''")
+  p "x y".shellsplit
+  begin
+    Shellwords.split("a 'b")
+  rescue ArgumentError => e
+    puts e.message
+  end
+  puts `printf %s #{"$HOME it's".shellescape}`
+end

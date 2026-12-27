@@ -8,20 +8,23 @@ module Picorake
   end
 
   def self.sh(argv, chdir, timeout_ms)
+    env = argv[0].is_a?(Hash) ? argv.shift : {}
     if argv.empty? || !argv.all? { |a| a.is_a?(String) }
       raise ArgumentError, "sh takes the command and each argument as separate Strings"
     end
     if argv.size == 1 && argv[0].bytes.any? { |b| b == 32 || b == 9 || b == 10 }
-      raise ArgumentError, "sh does not run shell strings: pass the command and each argument separately"
+      raise ArgumentError, "sh does not run shell strings: pass the command and each argument separately, or \"sh\", \"-c\" and the string"
     end
+    shown = (env.empty? ? argv : [env.map { |name, value| "#{name}=#{value}" }.join(" "), *argv]).join(" ")
+    argv = env_argv(env) + argv
     $stdout.flush
-    $stderr.puts argv.join(" ")
+    $stderr.puts shown
     status = if const_defined?(:Spawn)
       Spawn.run(argv, out: :inherit, err: :inherit, chdir: chdir, timeout_ms: timeout_ms)
     else
       system_status(argv, chdir, timeout_ms)
     end
-    raise Error, "Command failed with status (#{status}): #{argv.join(' ')}" unless status == 0
+    raise Error, "Command failed with status (#{status}): #{shown}" unless status == 0
     true
   end
 

@@ -1,0 +1,14 @@
+require "rbconfig"
+
+task :default do
+  sh({ "A" => "1 2", "HOME" => nil }, "sh", "-c", "echo \"$A ${HOME-unset}\"")
+  env = { "B" => "b" }
+  sh env, "sh", "-c", "echo $B; pwd", chdir: "/"
+  ruby "-e", "puts RUBY_ENGINE"
+  sh RbConfig.ruby, "-e", "puts RUBY_ENGINE"
+  sh FileUtils::RUBY, "-e", "puts RUBY_ENGINE"
+  sh File.join(RbConfig::CONFIG["bindir"], "ruby"), "-e", "puts RUBY_ENGINE"
+  puts RUBY_PLATFORM.include?("darwin") || RUBY_PLATFORM.include?("linux")
+end
+
+task(:fails) { sh({ "A" => "1" }, "sh", "-c", "exit 5") }

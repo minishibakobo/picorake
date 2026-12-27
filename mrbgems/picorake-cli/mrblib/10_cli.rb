@@ -115,6 +115,8 @@ module Picorake
       0
     rescue Exception => e
       $stdout.flush if $stdout.respond_to?(:flush)
+      # exit in a task ends the run with its status, as in rake. Not every VM has SystemExit
+      return e.status if e.class.to_s == "SystemExit"
       $stderr.puts "picorake aborted!"
       $stderr.puts e.message
       1

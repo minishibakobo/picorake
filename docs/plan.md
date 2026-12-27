@@ -23,7 +23,8 @@ PicoRubyの上で動く、Rakefileの書式のtask定義と前提の解決。mrb
 - 前提の解決: 前提を先に深さ優先で走らせ、1回の実行で同じtaskは1度だけ走らせ、循環していれば止める
 - 引数: 前提が同じ名前の引数を宣言しているときだけ、その値を前提へ渡す
 - `file`の判定: ファイルが無いか、前提のどれかが自分より新しいときに作る。普通の`task`の時刻は常に「今」。taskの無い前提でも、そのファイルがあれば中身の無い`file`のtaskとして扱う
-- CLI: `-f`、`-T`、`-n`、`NAME=VALUE`、失敗したら0以外の終了コード。`sh`は失敗したら例外
+- CLI: `-f`、`-T`、`-n`、`NAME=VALUE`、失敗したら0以外の終了コード。`sh`は失敗したら例外。taskの中の`exit`と`abort`は、その終了コードで終わる
+- 既存のRakefileが使うrakeのAPIと標準library(`Rake::Task[]`、`Rake::TestTask`、`FileUtils`、`Open3`など)のうち、READMEの表にある範囲
 
 違うもの:
 
@@ -33,7 +34,8 @@ PicoRubyの上で動く、Rakefileの書式のtask定義と前提の解決。mrb
 | DSLを`Object`にprivateで`include`する | `load`で読んだfileの最上位のselfが、呼んだ側のselfと別のobjectになり、`extend`では届かない |
 | Rakefileが使えるgemは、VMに焼いたものだけ | PicoRubyに、実行時にgemを入れる仕組みが無い。純Rubyのfileは、翻訳器のある所なら実行時に`require`できる |
 | CLIは`load`のために相対pathをcwd基準の絶対pathに直す | PicoRubyの`load`は相対pathを`$LOAD_PATH`から探す |
-| `FileList`、`rule`、`import`、`directory`、`clean`を持たない | 最初の約束を小さく保つ。要るものが出たら足す |
+| `rule`、`import`を持たず、`FileUtils`などはREADMEの表の範囲だけを持つ | 約束を小さく保つ。実際のRakefileで要るものが出たら足す |
+| `RbConfig.ruby`と`FileUtils::RUBY`が、走っているVMでなく`PATH`のCRubyを指す | RakefileはこれらをCRubyの要る物(minitestなど)を起こすために使う |
 
 ## 使い方
 
@@ -120,6 +122,7 @@ rakeと同じく、目標から前提を辿る。1回のclaimで1段だけ進め
 - 芯はmrubyとmruby/cの両方で動く。mruby/cは`picoruby-`で始まるgemのmrblibだけを読むので、mruby/cでは芯の`mrblib/`のfileを`require`で読む
 - 芯のcodeは、mruby/cにある機能だけで書く。`Hash#has_key?`、`object_id`の比較、`Proc.new`を使い、moduleのinstance変数の代わりに`Picorake::STATE`を使う
 - CLIのgem(`picorake-cli`)が、`FileTask`の時刻、`ENV`、`load`を持つ。`File::Stat`と`Dir`は、hostでは`picorake-bin`が依存するgemから、R2P2ではfirmwareのfile systemのgemから来る
+- `picorake-stdlib`が、既存のRakefileの使うrakeのAPIと標準libraryを、Rubyだけで持つ。POSIXのhostだけのgemで、芯とCLIは頼らない。file操作はhostの`cp`や`rm`を起こす。`test/rake`のRakefileを、CRubyのrakeと同じ結果になるかで確かめる
 - hostの実行fileのgem(`picorake-bin`)が、`main`と`sh`を持ち、それに要るgemに依存する。picorakeのgemどうしの依存は`gemdir:`で同じcheckoutの中を指すので、組み込む側は要るgemを1つ足せば、同じcommitの依存先が揃う
 - 配る`picorake`のCLIは、標準のgemの組を持つ。それ以上が要るprojectは、自分のVMのbuild構成に`picorake-bin`と自分のgemを足して焼く
 - build構成からは`conf.gem github: "bash0C7/picorake", path: "mrbgems/picorake-bin", checksum_hash: <commit>`で読む。手元のcheckoutからは`conf.gem gemdir:`で読む
@@ -133,6 +136,7 @@ mrbgems/
   picorake/        芯(mrbgem.rake、mrblib/)
   picorake-spawn/  shellを通さずargvから外のcommandを起こす
   picorake-cli/    CLI、FileTaskの時刻
+  picorake-stdlib/ 既存のRakefileが使うrakeのAPIと標準library
   picorake-bin/    hostの実行fileとsh
 exe/picorake       入っているPicoRubyで、mrbgems/のRubyを読んで動くCLI。VMを焼かない
 build_config/      CLIのVM(mruby)と、testに使うfemtoruby(mruby/c)を焼く構成
@@ -140,6 +144,7 @@ bin/               PicoRubyを固定commitで取ってVMを焼く(picoruby-vm)�
 test/core/         芯のpicotest。mrubyとmruby/cの両方で回す
 test/cli/          CLIを同じVMの中で続けて呼ぶpicotest。mrubyとmruby/cの両方で回す
 test/host/         picorakeコマンドとspawnのpicotest。mrubyで回す
+test/rake/         CRubyのrakeとpicorakeの両方で走らせて比べるRakefile
 .ruby-version      コマンドを焼くCRubyの版
 .github/workflows/ 固定したPicoRubyでのtest(test.yml)と、PicoRubyのmasterでの定期のtest(picoruby-master.yml)
 docs/plan.md
@@ -164,5 +169,4 @@ docs/plan.md
 - ブラウザとマイコンのVMで、picotestを回す方法
 - R2P2のmruby/cのfirmwareと、ESP32以外のR2P2で、shellから`picorake`が動くか
 - 板の上でRakefileをcompileするときに、sourceの大きさに対してheapをどれだけ使うか
-- 約束の範囲のRakefileを、CRubyのrakeが同じに読むか
 - CLIの起動が、CRubyのrakeより速いか

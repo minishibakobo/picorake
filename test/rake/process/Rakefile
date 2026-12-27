@@ -1,0 +1,33 @@
+def show(label, value)
+  puts "#{label}: #{value.inspect}"
+end
+
+task :default do
+  Dir.mkdir("sub")
+  show "system", system("sh", "-c", "exit 2")
+  show "status", $?.exitstatus
+  show "system chdir", system("pwd | sed 's,.*/,,'", chdir: "sub")
+  show "system out", system({ "A" => "1" }, "sh", "-c", "echo $A; echo e >&2", chdir: "sub", out: "log", err: [:child, :out])
+  show "log", File.read("log")
+  begin
+    system("sh", "-c", "exit 2", exception: true)
+  rescue RuntimeError
+    puts "raised"
+  end
+  pid = Process.spawn({ "A" => "2" }, "sh", "-c", "echo $A", out: "spawned")
+  show "wait", Process.wait2(pid)[1].success?
+  show "spawned", File.read("spawned")
+  show "popen", IO.popen(["echo", "a  b", "$HOME"], &:read)
+  show "popen err", IO.popen(["sh", "-c", "echo o; echo e >&2; exit 4"], err: [:child, :out], &:read)
+  show "popen status", $?.exitstatus
+  show "popen env", IO.popen([{ "A" => "x y", "HOME" => nil }, "sh", "-c", "echo $A ${HOME-unset}"], &:read)
+  show "popen null", IO.popen(["sh", "-c", "echo e >&2; pwd"], chdir: "/", err: File::NULL, &:read)
+  show "popen r+", IO.popen(["cat"], "r+") { |io| io.write("in"); io.close_write; io.read }
+  show "popen string", IO.popen("echo a | cat", &:read)
+  io = IO.popen(["echo", "no block"])
+  show "popen io", io.read
+  io.close
+  show "foreach", File.foreach("log").with_index(1).map { |line, no| "#{no}:#{line}" }
+  File.foreach("log") { |line| show "line", line }
+  show "exec", Process.wait2(fork { exec({ "A" => "3" }, "sh", "-c", "exit $A") })[1].exitstatus
+end
