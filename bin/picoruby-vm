@@ -118,7 +118,11 @@ ensure() {
     esac
     export CCACHE_COMPILERCHECK=content CCACHE_SLOPPINESS=
   fi
-  (cd "$DIR" && CONFIG="$CONFIG" rake -m -j "$(getconf _NPROCESSORS_ONLN)")
+  # Side by side only at PINNED, where it gives the same files as one by one. A gem that changes
+  # the options of mrbc, as picoruby-shell does, would change them for the others being built
+  jobs=
+  [ "$SHA" != "$PINNED" ] || jobs="-m -j $(getconf _NPROCESSORS_ONLN)"
+  (cd "$DIR" && CONFIG="$CONFIG" rake $jobs)
   echo "$id" > "$STAMP"
 }
 
