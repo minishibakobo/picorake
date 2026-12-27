@@ -26,4 +26,14 @@ class RakeTasklibCliTest < Picotest::Test
     output, status = Picorake::Spawn.run([*env, ENV["PICORAKE"]], chdir: @tmp)
     assert_equal(["#{@tmp}/cruby/ruby\n#{@tmp}/cruby/ruby\n#{@tmp}/cruby\n", 0], [output, status])
   end
+
+  def test_the_ruby_of_a_rakefile_is_the_one_behind_a_shim
+    script = "mkdir -p shims && real=$(ruby -e 'print RbConfig.ruby') && printf '#!/bin/sh\\nexec \"%s\" \"$@\"\\n' \"$real\" > shims/ruby && chmod +x shims/ruby && " \
+             "echo 'puts RbConfig.ruby, FileUtils::RUBY, RbConfig::CONFIG[\"bindir\"]; task :default' > Rakefile && printf %s \"$real\""
+    Picorake::Spawn.run(["/bin/mkdir", "-p", @tmp])
+    real, status = Picorake::Spawn.run(["/bin/sh", "-c", script], chdir: @tmp)
+    assert_equal(0, status)
+    output, status = Picorake::Spawn.run(["env", "-u", "RUBY", "PATH=#{@tmp}/shims:/usr/bin:/bin", ENV["PICORAKE"]], chdir: @tmp)
+    assert_equal(["#{real}\n#{real}\n#{File.dirname(real)}\n", 0], [output, status])
+  end
 end
