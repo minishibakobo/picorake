@@ -1,6 +1,6 @@
 require "fileutils"
 
-task default: %i[make copy remove within]
+task default: %i[make copy link remove within]
 
 task :make do
   mkdir_p "a/b"
@@ -24,7 +24,21 @@ task copy: :make do
   puts File.symlink?("linked/link")
 end
 
-task remove: :copy do
+task link: :copy do
+  ln_s "../a/run.sh", "d/first"
+  FileUtils.ln_s %w[../a/b ../a/run.sh], "logs"
+  ln_sf "../a/b/stamp", "d/first"
+  FileUtils.ln_sf "a", "to_a"
+  FileUtils.ln_sf "run.sh", "to_a"
+  puts File.readlink("d/first"), File.readlink("logs/b"), File.readlink("a/run.sh")
+  begin
+    ln_s "x", "d/first"
+  rescue StandardError
+    puts "ln_s raised"
+  end
+end
+
+task remove: :link do
   rm_f "no such file"
   FileUtils.rm_f ["d/stamp", "d/no such file"]
   rm_rf "whole/b"

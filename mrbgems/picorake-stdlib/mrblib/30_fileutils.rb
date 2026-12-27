@@ -48,6 +48,14 @@ module FileUtils
     __run("cp -r", verbose, ["cp", "-R", "-H"], __paths(src) << dest.to_s)
   end
 
+  def self.ln_s(src, dest, verbose: false)
+    __run("ln -s", verbose, ["ln", "-s"], __paths(src) << dest.to_s)
+  end
+
+  def self.ln_sf(src, dest, verbose: false)
+    __run("ln -sf", verbose, ["ln", "-sf"], __paths(src) << dest.to_s)
+  end
+
   def self.cd(dir, verbose: false, &block)
     $stdout.puts "cd #{dir}" if verbose
     Dir.chdir(dir.to_s, &block)
@@ -93,6 +101,14 @@ module Picorake
 
     def cp_r(src, dest, verbose: true)
       FileUtils.cp_r(src, dest, verbose: verbose)
+    end
+
+    def ln_s(src, dest, verbose: true)
+      FileUtils.ln_s(src, dest, verbose: verbose)
+    end
+
+    def ln_sf(src, dest, verbose: true)
+      FileUtils.ln_sf(src, dest, verbose: verbose)
     end
 
     def cd(dir, verbose: true, &block)

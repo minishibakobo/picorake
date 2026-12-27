@@ -73,11 +73,11 @@ On a POSIX host, picorake also has what Rakefiles commonly take from rake and fr
 
 | From | What is there |
 | --- | --- |
-| rake | `Rake::Task[name]` with `invoke`, `reenable` and `enhance`, `Rake::Task.task_defined?`, `directory`, `ruby`, `mkdir_p`, `touch`, `cp`, `cp_r`, `rm_r`, `rm_f`, `rm_rf`, `cd`, `sh` with a Hash of environment variables first |
+| rake | `Rake::Task[name]` with `invoke`, `reenable` and `enhance`, `Rake::Task.task_defined?`, `directory`, `ruby`, `mkdir_p`, `touch`, `cp`, `cp_r`, `ln_s`, `ln_sf`, `rm_r`, `rm_f`, `rm_rf`, `cd`, `sh` with a Hash of environment variables first |
 | `rake/testtask` | `Rake::TestTask` with `libs`, `test_files`, `pattern`, `warning`, `verbose`, `ruby_opts`, `options`, `description`, `deps`, and `TEST=` and `TESTOPTS=` |
 | `rake/clean` | `CLEAN`, `CLOBBER` and their tasks |
 | `FileList` | `FileList[pattern, ...]`, `include`, and what `Enumerable` has |
-| `fileutils` | `FileUtils.mkdir_p`, `touch`, `cp`, `cp_r`, `rm_r`, `rm_f`, `rm_rf`, `remove_entry`, `cd`, with `verbose:` |
+| `fileutils` | `FileUtils.mkdir_p`, `touch`, `cp`, `cp_r`, `ln_s`, `ln_sf`, `rm_r`, `rm_f`, `rm_rf`, `remove_entry`, `cd`, with `verbose:` |
 | `open3` | `capture2`, `capture2e`, `capture3` |
 | `tmpdir`, `shellwords`, `timeout` | `Dir.mktmpdir`, `Dir.tmpdir`; `Shellwords.split`, `escape`, `join`, `String#shellescape`, `Array#shelljoin`; `Timeout.timeout` |
 | Core | `abort`, `chdir:` for `system` and `spawn`, an Array for `IO.popen`, an environment for `exec`, `File.foreach` without a block |
@@ -94,7 +94,7 @@ What is left out can be written another way, which rake runs too:
 | `sh "git clone #{url} #{dir}"` | `sh "git", "clone", url, dir` |
 | `sh "a \| b > c"`, and any other shell syntax | `sh "sh", "-c", "a \| b > c"` |
 | `sh(...) { \|ok, status\| ... }`, `sh ..., verbose: false` | `ok = system(...)` |
-| `FileUtils.mv`, `ln_s`, `install` | `sh "mv", from, to` |
+| `FileUtils.mv`, `install` | `sh "mv", from, to` |
 | `list.exclude(...)`, `list.ext(...)`, `pathmap` | `list.reject { ... }`, `list.map { ... }` |
 | `rule ".o" => ".c"` | `Dir["*.c"].each { \|c\| file(c.sub(/c$/, "o") => c) { ... } }` |
 | `import "x.rake"` | Put it in `rakelib/`, or `require_relative` it |
@@ -279,6 +279,7 @@ On mruby/c:
 - `private` is not enforced, so the DSL methods can be called from outside
 - A task action inside a `namespace` block cannot read local variables from outside the `namespace` call. Use instance variables or constants
 - There is no `lambda` or `proc`, so pass a `Proc.new` to `file_stamper`
+- `Dir.pwd` of PicoRuby 4.1.0 ends the program in a directory whose path is 64 bytes or longer
 
 ## sh and Picorake::Spawn
 

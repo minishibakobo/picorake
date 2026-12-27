@@ -10,10 +10,13 @@ trap '' PIPE
 # tests VM DIR FILES [LOAD_FILE...]: one job for each of FILES (a pattern) in test/DIR of $TESTS_ROOT
 tests() {
   vm=$1; dir=$2; files=$3; shift 3
+  from=$ROOT
+  case $vm in *femtoruby*) from=/ ;; esac
   for file in "$TESTS_ROOT/test/$dir"/$files; do
     case $(basename "$file") in *"${PICOTEST_FILTER:-}"*) ;; *) continue ;; esac
     count=$((count + 1))
-    PICORUBY=$vm PICOTEST_FILE=$file "$HOST_VM" "$ROOT/test/runner.rb" "$TESTS_ROOT" "test/$dir" "$@" >"$logs/$count" 2>&1 &
+    # from /, as Dir.pwd of femtoruby 4.1.0 ends it in a directory with a long path
+    (cd "$from" && PICORUBY=$vm PICOTEST_FILE=$file exec "$HOST_VM" "$ROOT/test/runner.rb" "$TESTS_ROOT" "test/$dir" "$@") >"$logs/$count" 2>&1 &
     pids="$pids $!"
   done
 }
