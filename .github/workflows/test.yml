@@ -9,16 +9,28 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/vendor/ccache
+      CCACHE_MAXSIZE: 100M
     steps:
       - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
 
-      - uses: actions/cache@v6
+      # the key is the id of everything the VMs are made from, the compiler and Ruby included
+      - id: vm
+        run: echo "id=$(bin/picoruby-vm id)" >> "$GITHUB_OUTPUT"
+
+      # Without the same id, an earlier cache gives the PicoRuby checkout and ccache's objects.
+      # bin/picoruby-vm sees that the VMs in it are not of these sources and builds them again
+      - id: cache
+        uses: actions/cache@v6
         with:
-          path: |
-            vendor/picoruby
-            vendor/.picoruby-vm-sha
-          key: picoruby-vm-${{ runner.os }}-${{ hashFiles('.ruby-version', 'bin/picoruby-vm', 'build_config/**', 'mrbgems/**') }}
+          path: vendor
+          key: picoruby-vm-${{ runner.os }}-${{ runner.arch }}-${{ steps.vm.outputs.id }}
+          restore-keys: picoruby-vm-${{ runner.os }}-${{ runner.arch }}-
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get install -y -qq ccache || { sudo apt-get update -qq && sudo apt-get install -y -qq ccache; }
 
       - run: bin/test

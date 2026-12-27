@@ -1,6 +1,6 @@
 #!/bin/sh
 # Before a push that changes code or tests: bin/test, then bin/compat with the tests of what is on the remote.
-# Either failing stops the push. Takes about a minute, or a few more when the VMs have to be rebuilt.
+# Either failing stops the push. Takes about ten seconds, and longer when the VMs have to be rebuilt.
 # Enable with: git config core.hooksPath .githooks (Claude Code does it from .claude/settings.json)
 # When a behavior is changed on purpose, bin/compat fails: write the change in README.md, then push with --no-verify
 root=$(git rev-parse --show-toplevel)
