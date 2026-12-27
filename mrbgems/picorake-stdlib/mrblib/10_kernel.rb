@@ -67,6 +67,21 @@ module RbConfig
   end if path
 end
 
+# ENV of PicoRuby 4.1.0 hands the name and the value to setenv without ending them, so a
+# String that is a part of a longer one goes on to the longer one's end. A new String does not.
+class << ENV
+  alias __picorake_set []=
+  alias __picorake_delete delete
+
+  def []=(name, value)
+    __picorake_set("#{name}", value.nil? ? nil : "#{value}")
+  end
+
+  def delete(name)
+    __picorake_delete("#{name}")
+  end
+end
+
 module Process
   class << self
     alias __picorake_spawn spawn

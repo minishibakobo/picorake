@@ -1,0 +1,23 @@
+LONG = "/a-directory-with-a-long-name/repository/test/cli/PICORAKE_ENV_TEST_NAME_LONGER_THAN_27_BYTES_AND_MORE"
+
+# A name and a value that are parts of a longer String reach the commands as they are
+task :default do
+  value = LONG[0, 40]
+  name = LONG[50, 43]
+  show = ["sh", "-c", "echo $PICORAKE_ENV_TEST_NAME_LONGER_THAN_27_BYTES"]
+  ENV[name] = value
+  system(*show)
+  puts ENV[name] == value
+  ENV.update(name => LONG[0, 41])
+  system(*show)
+  ENV[name] = nil
+  system(*show)
+  ENV[name] = value
+  ENV.delete(name)
+  system(*show)
+  system({ name => value }, *show)
+  sh({ name => value }, *show)
+  puts IO.popen([{ name => value }, *show], &:read)
+  $stdout.flush # exec drops what CRuby has not written yet
+  exec({ name => value }, *show)
+end
