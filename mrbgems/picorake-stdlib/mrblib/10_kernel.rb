@@ -15,6 +15,14 @@ module Picorake
     nil
   end
 
+  def self.real_ruby(path, dir, search)
+    file = File.realpath(path)
+    return path if File.basename(file).start_with?("ruby") && File.open(file) { |f| f.read(2) } != "#!"
+    script = "print RbConfig.ruby if RUBY_ENGINE == 'ruby'"
+    real = IO.popen([{ "PATH" => search }, path, "-e", script], chdir: dir, err: File::NULL) { |io| io.read }.to_s
+    real.empty? ? path : real
+  end
+
   # The options of system and spawn without chdir:, and what the block answers in
   # that directory. As in CRuby, the files of the redirections are not looked up there.
   def self.in_directory(args)
@@ -60,11 +68,16 @@ module RbConfig
     CONFIG["bindir"] = File.dirname(path)
     CONFIG["ruby_install_name"] = "ruby"
     CONFIG["EXEEXT"] = ""
-  end
+    @cruby_start = [path, Dir.pwd, "#{ENV["PATH"]}"]
 
-  def self.ruby
-    File.join(CONFIG["bindir"], CONFIG["ruby_install_name"])
-  end if path
+    def self.ruby
+      @cruby ||= Picorake.real_ruby(*@cruby_start)
+    end
+
+    def CONFIG.[](name)
+      name == "bindir" ? File.dirname(RbConfig.ruby) : super
+    end
+  end
 end
 
 # ENV of PicoRuby 4.1.0 hands the name and the value to setenv without ending them, so a

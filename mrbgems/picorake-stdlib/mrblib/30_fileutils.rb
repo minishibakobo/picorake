@@ -1,6 +1,9 @@
 # The part of FileUtils that Rakefiles use, on the commands of the host
 module FileUtils
-  RUBY = ENV["RUBY"] || (RbConfig.respond_to?(:ruby) ? RbConfig.ruby : "ruby")
+  def self.const_missing(name)
+    return super unless name == :RUBY
+    const_set(:RUBY, ENV["RUBY"] || (RbConfig.respond_to?(:ruby) ? RbConfig.ruby : "ruby"))
+  end
 
   def self.__paths(list)
     (list.is_a?(Array) || list.is_a?(Rake::FileList) ? list.to_a.flatten : [list]).map { |path| path.to_s }

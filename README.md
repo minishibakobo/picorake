@@ -84,7 +84,7 @@ On a POSIX host, picorake also has what Rakefiles commonly take from rake and fr
 
 `json`, `digest`, `yaml`, `etc`, `Struct`, `Thread` and the like come from the PicoRuby that runs picorake. An installed PicoRuby 4.1.0 has them; the built command has only the gems of its build config.
 
-`RbConfig.ruby`, `RbConfig::CONFIG["bindir"]`, `FileUtils::RUBY` and `Rake::TestTask` name the first `ruby` on `PATH` that is not PicoRuby, because Rakefiles use them to run what needs CRuby, such as minitest. When there is none, they name what PicoRuby gives. `RUBY_PLATFORM` is in lower case, as in CRuby.
+`RbConfig.ruby`, `RbConfig::CONFIG["bindir"]`, `FileUtils::RUBY` and `Rake::TestTask` name the first `ruby` on `PATH` that is not PicoRuby, or the one that it starts when it is a shim of rbenv or mise, because Rakefiles use them to run what needs CRuby, such as minitest. When there is none, they name what PicoRuby gives. `RUBY_PLATFORM` is in lower case, as in CRuby.
 
 What is left out can be written another way, which rake runs too:
 
