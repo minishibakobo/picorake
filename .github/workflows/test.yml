@@ -56,7 +56,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: stock
-          key: stock-picoruby-4.1.0-ba327b8f-${{ matrix.os }}-${{ runner.arch }}
+          key: stock-picoruby-4.1.0-ba327b8f-serial-${{ matrix.os }}-${{ runner.arch }}
 
       - if: steps.stock.outputs.cache-hit != 'true'
         run: |
@@ -65,7 +65,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/picoruby" stock
           tar -xzf "$RUNNER_TEMP/picoruby.tar.gz" -C "$RUNNER_TEMP/picoruby" --strip-components 1
           if openssl=$(brew --prefix openssl@3 2>/dev/null); then export CPATH="$openssl/include" LIBRARY_PATH="$openssl/lib"; fi
-          (cd "$RUNNER_TEMP/picoruby" && rake -m -j 4)
+          # not rake -m: picoruby-shell changes the options of the mrbc that every gem shares
+          (cd "$RUNNER_TEMP/picoruby" && CC="ccache gcc" CCACHE_COMPILERCHECK=content rake)
           cp "$RUNNER_TEMP/picoruby/build/host/bin/picoruby" stock/
 
       - run: bin/test
