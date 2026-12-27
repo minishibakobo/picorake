@@ -11,4 +11,4 @@ task :default do
   puts RUBY_PLATFORM.include?("darwin") || RUBY_PLATFORM.include?("linux")
 end
 
-task(:fails) { sh({ "A" => "1" }, "sh", "-c", "exit 5") }
+task(:fails) { sh({ "A" => "1" }, "sh", "-c", "echo before; exit 5") }

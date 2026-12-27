@@ -29,6 +29,13 @@ mrbgems_hash() {
 # Everything the VMs are made from, by content: a newer time alone rebuilds nothing.
 # The variables are those that mruby's build and the compiler read.
 build_id() {
+  id=$(sources | sha256_stdin)
+  # without a digest every id would be the same, and any VM would do
+  [ ${#id} -eq 64 ] || { echo "picoruby-vm: neither sha256sum nor shasum works" >&2; exit 1; }
+  echo "$id"
+}
+
+sources() {
   {
     echo "$SHA"
     cat "$CONFIG" "$ROOT/bin/picoruby-vm"
@@ -39,7 +46,7 @@ build_id() {
     for name in CC CXX LD AR YACC CFLAGS CXXFLAGS LDFLAGS CPATH C_INCLUDE_PATH LIBRARY_PATH SDKROOT MACOSX_DEPLOYMENT_TARGET; do
       eval "printf '%s=%s\n' $name \"\${$name-}\""
     done
-  } 2>&1 | sha256_stdin
+  } 2>&1
 }
 
 changes() { git -C "$DIR" status --porcelain --ignore-submodules=none 2>&1; }
@@ -50,8 +57,8 @@ stale() {
   [ -f "$STAMP" ] || return 0
   [ "$(git -C "$DIR" rev-parse HEAD 2>/dev/null)" = "$SHA" ] || return 0
   [ -z "$(changes)" ] || return 0
-  [ "$(cat "$STAMP")" = "$(build_id)" ] && return 1
-  return 0
+  id=$(build_id) || exit 2
+  [ "$(cat "$STAMP")" != "$id" ]
 }
 
 submodules() {

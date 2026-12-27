@@ -22,7 +22,7 @@ MRuby::Gem::Specification.new('picorake-bin') do |spec|
   picorake_src = "#{dir}/tools/picorake/picorake.c"
   bin_obj = objfile(picorake_src.pathmap("#{build_dir}/tools/picorake/%n"))
 
-  file bin_obj => ["#{MRUBY_ROOT}/include/picoruby.h", picorake_src] do |f|
+  file bin_obj => ["#{MRUBY_ROOT}/include/picoruby.h", picorake_src] do
     cc.run bin_obj, picorake_src
   end
 

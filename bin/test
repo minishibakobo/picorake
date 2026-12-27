@@ -1,11 +1,13 @@
 #!/bin/sh
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+"$ROOT/bin/static" rubocop
 if [ -z "${PICORUBY:-}" ]; then
   "$ROOT/bin/picoruby-vm" ensure
   PICORUBY=$("$ROOT/bin/picoruby-vm" binary)
   FEMTORUBY=$("$ROOT/bin/picoruby-vm" femtoruby)
 fi
+PICORUBY=$PICORUBY "$ROOT/bin/static" mrbc
 HOST_VM=$PICORUBY
 TESTS_ROOT=$ROOT
 cd "$ROOT"

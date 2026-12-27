@@ -9,6 +9,9 @@ module RakeHelper
     Picorake::Spawn.run(["/bin/rm", "-rf", @tmp])
   end
 
+  # The runs that print nothing. Any other empty output means that nothing ran
+  QUIET = [["clean"], ["clobber"], ["none"]]
+
   FILES = "find . | LC_ALL=C sort | while IFS= read -r f; do " \
           "if [ -f \"$f\" ]; then printf '%s %s %s\\n' \"$f\" \"$(ls -ld \"$f\" | cut -c1-10)\" \"$(cksum < \"$f\")\"; else echo \"$f\"; fi; done"
 
@@ -29,7 +32,10 @@ module RakeHelper
     runs = [[]] if runs.empty?
     expected = outcome(name, ["rake"], runs)
     actual = outcome(name, [ENV["PICORAKE"]], runs)
-    expected.each_with_index { |result, i| assert_equal(result, actual[i]) }
+    expected.each_with_index do |result, i|
+      assert_equal([name, result[0], false], [name, result[0], result[2].empty?]) unless QUIET.include?(result[0])
+      assert_equal(result, actual[i])
+    end
     expected
   end
 end

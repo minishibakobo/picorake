@@ -96,15 +96,6 @@ class FileTaskTest < Picotest::Test
     assert_equal([], @log)
   end
 
-  def test_invoke_builds_stale_file
-    stamps["out"] = 100
-    stamps["src"] = 200
-    file("src") { @log << "src" }
-    file("out" => "src") { @log << "out" }
-    @app.invoke("out")
-    assert_equal(["out"], @log)
-  end
-
   def test_invoke_builds_missing_chain
     file("src") { @log << "src" }
     file("out" => "src") { @log << "out" }

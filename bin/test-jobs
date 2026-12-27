@@ -39,6 +39,7 @@ finish() {
     done=$((done + 1))
     wait "$pid" || status=1
     cat "$logs/$done"
+    grep -qa 'Total: success: [1-9]' "$logs/$done" || { echo "job $done judged nothing" >&2; status=1; }
   done
   rm -rf "$logs"
   [ $count -gt 0 ] || { echo "no test file matched" >&2; status=1; }

@@ -27,8 +27,8 @@ class CliRunTest < Picotest::Test
 
   def test_env_assignment_is_removed_after_the_run
     write(@path, "task :default do\n  $picorake_log << ENV['PICORAKE_CLI_RUN_TEST']\nend")
-    assert_equal(0, Picorake::CLI.run(["-f", @path, "PICORAKE_CLI_RUN_TEST=set"]))
-    assert_equal(["set"], $picorake_log)
+    assert_equal(0, Picorake::CLI.run(["-f", @path, "PICORAKE_CLI_RUN_TEST=x=y"]))
+    assert_equal(["x=y"], $picorake_log)
     assert_equal(nil, ENV["PICORAKE_CLI_RUN_TEST"])
   end
 
@@ -40,10 +40,16 @@ class CliRunTest < Picotest::Test
     assert_equal("before", ENV["PICORAKE_CLI_RUN_TEST"])
   end
 
-  def test_task_arguments_reach_the_action
-    write(@path, "task :push, [:target] do |t, args|\n  $picorake_log << args[:target]\nend")
-    assert_equal(0, Picorake::CLI.run(["-f", @path, "push[stg]"]))
-    assert_equal(["stg"], $picorake_log)
+  def test_task_arguments_reach_the_action_in_order
+    write(@path, "task :push, [:target, :mode] do |t, args|\n  $picorake_log << args[:target] << args[:mode]\nend")
+    assert_equal(0, Picorake::CLI.run(["-f", @path, "push[stg,fast]"]))
+    assert_equal(["stg", "fast"], $picorake_log)
+  end
+
+  def test_several_tasks_run_in_order_and_share_prerequisites
+    write(@path, "task(:base) { $picorake_log << 'base' }\ntask(one: :base) { $picorake_log << 'one' }\ntask(two: :base) { $picorake_log << 'two' }")
+    assert_equal(0, Picorake::CLI.run(["-f", @path, "one", "two"]))
+    assert_equal(["base", "one", "two"], $picorake_log)
   end
 
   def test_file_task_is_skipped_when_the_target_is_newer
@@ -91,6 +97,23 @@ class CliRunTest < Picotest::Test
 
   def test_failing_task_returns_one
     write(@path, "task :default do\n  raise 'boom'\nend")
+    assert_equal(1, Picorake::CLI.run(["-f", @path]))
+  end
+
+  def test_a_rakefile_that_raises_returns_one_and_runs_nothing
+    skip("on mruby/c the process exits with 1 after a Sandbox raised, whatever it did later") if RUBY_ENGINE == "mruby/c"
+    write(@path, "task :default do\n  $picorake_log << 'run'\nend\nraise 'boom'")
+    assert_equal(1, Picorake::CLI.run(["-f", @path]))
+    assert_equal([], $picorake_log)
+  end
+
+  def test_a_rakefile_with_a_syntax_error_returns_one
+    write(@path, "$picorake_log << 'read'\ntask :default do\n  (")
+    assert_equal(1, Picorake::CLI.run(["-f", @path]))
+    assert_equal([], $picorake_log)
+  end
+
+  def test_no_rakefile_returns_one
     assert_equal(1, Picorake::CLI.run(["-f", @path]))
   end
 

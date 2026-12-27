@@ -68,28 +68,6 @@ class CliTest < Picotest::Test
     Picorake::Spawn.run(["/usr/bin/touch", "-t", stamp, "#{@dir}/#{name}"])
   end
 
-  def test_runs_default_task_from_rakefile_in_cwd
-    write("Rakefile", <<'RAKEFILE')
-task :default do
-  puts "default ran"
-end
-RAKEFILE
-    output, status = run_cli
-    assert_equal(0, status)
-    assert_equal("default ran\n", output)
-  end
-
-  def test_file_option_selects_the_rakefile
-    write("Other.rb", <<'RAKEFILE')
-task :hello do
-  puts "from other"
-end
-RAKEFILE
-    output, status = run_cli("-f", "Other.rb", "hello")
-    assert_equal(0, status)
-    assert_equal("from other\n", output)
-  end
-
   def test_version_prints_the_picorake_and_picoruby_commits
     version, _status = Picorake::Spawn.run([ENV["PICORAKE_VM"], "--version"])
     picoruby = version[/ ([0-9a-f]+)\)/, 1]
@@ -107,34 +85,6 @@ RAKEFILE
     assert_equal(1, status)
     assert_true(output.include?("picorake aborted!"))
     assert_true(output.include?("No Rakefile found (looking for: rakefile, Rakefile, rakefile.rb, Rakefile.rb)"))
-  end
-
-  def test_task_arguments_are_mapped_in_order
-    write("Rakefile", <<'RAKEFILE')
-task :greet, [:first, :second] do |t, args|
-  puts "#{args[:first]}-#{args[:second]}"
-end
-RAKEFILE
-    output, status = run_cli("greet[a,b]")
-    assert_equal(0, status)
-    assert_equal("a-b\n", output)
-  end
-
-  def test_several_tasks_run_in_order_and_share_prerequisites
-    write("Rakefile", <<'RAKEFILE')
-task :base do
-  puts "base"
-end
-task one: :base do
-  puts "one"
-end
-task two: :base do
-  puts "two"
-end
-RAKEFILE
-    output, status = run_cli("one", "two")
-    assert_equal(0, status)
-    assert_equal("base\none\ntwo\n", output)
   end
 
   def test_list_prints_described_tasks_only
@@ -175,17 +125,6 @@ RAKEFILE
     assert_equal(["/usr/bin/printenv PICORAKE_NAME_LONGER_THAN_27_BYTES\nvalue\n", 0], [output, status])
   end
 
-  def test_name_value_sets_env
-    write("Rakefile", <<'RAKEFILE')
-task :show do
-  puts "value=#{ENV['PICORAKE_CLI_TEST']}"
-end
-RAKEFILE
-    output, status = run_cli("PICORAKE_CLI_TEST=x=y", "show")
-    assert_equal(0, status)
-    assert_equal("value=x=y\n", output)
-  end
-
   def test_failing_task_aborts_with_status_1
     write("Rakefile", <<'RAKEFILE')
 task :boom do
@@ -195,14 +134,6 @@ RAKEFILE
     output, status = run_cli("boom")
     assert_equal(1, status)
     assert_equal("picorake aborted!\nexploded\n", output)
-  end
-
-  def test_unknown_task_fails
-    write("Rakefile", "task :real do\nend")
-    output, status = run_cli("nope")
-    assert_equal(1, status)
-    assert_true(output.include?("picorake aborted!"))
-    assert_true(output.include?("nope"))
   end
 
   def test_sh_runs_argv_and_streams_output
@@ -340,14 +271,6 @@ file "out.txt" => "src.txt" do |t|
   puts "building #{t.name}"
 end
 RAKEFILE
-
-  def test_file_task_is_built_when_target_is_missing
-    write("Rakefile", FILE_RAKEFILE)
-    write("src.txt", "s")
-    output, status = run_cli("out.txt")
-    assert_equal(0, status)
-    assert_equal("building out.txt\n", output)
-  end
 
   def test_file_task_is_skipped_when_target_is_newer
     write("Rakefile", FILE_RAKEFILE)

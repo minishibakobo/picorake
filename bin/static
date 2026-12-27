@@ -1,0 +1,37 @@
+#!/bin/sh
+# Checks the code without running it: RuboCop's Lint on what CRuby runs, and mrbc on what PicoRuby runs.
+#   bin/static          both
+#   bin/static rubocop  only RuboCop, which needs no VM
+#   bin/static mrbc     only mrbc, the one next to the VM named by PICORUBY, or bin/picoruby-vm's
+# Each part fails when it found no file to check.
+set -eu
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+
+rubocop() {
+  export BUNDLE_GEMFILE="$ROOT/Gemfile"
+  bundle check >/dev/null 2>&1 || bundle install --quiet
+  output=$(bundle exec rubocop) || { printf '%s\n' "$output"; return 1; }
+  printf '%s\n' "$output" | grep -E '^[1-9][0-9]* files? inspected' || { echo "rubocop inspected nothing" >&2; return 1; }
+}
+
+mrbc() {
+  if [ -z "${PICORUBY:-}" ]; then
+    bin/picoruby-vm ensure
+    PICORUBY=$(bin/picoruby-vm binary)
+  fi
+  count=0
+  for file in exe/*.rb mrbgems/*/mrblib/*.rb test/*.rb test/core/*.rb test/cli/*.rb test/host/*.rb test/support/*.rb \
+      test/rake/*/Rakefile test/rake/picotest/test/*.rb; do
+    "$(dirname "$PICORUBY")/mrbc" -c "$file" >/dev/null || return 1
+    count=$((count + 1))
+  done
+  echo "$count files compiled with mrbc"
+}
+
+case "${1:-all}" in
+  rubocop) rubocop ;;
+  mrbc) mrbc ;;
+  all) rubocop && mrbc ;;
+  *) echo "usage: static [rubocop|mrbc]" >&2; exit 2 ;;
+esac

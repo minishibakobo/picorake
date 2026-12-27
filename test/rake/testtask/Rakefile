@@ -16,6 +16,8 @@ Rake::TestTask.new(:failing) do |t|
   t.pattern = "test/fail*.rb"
 end
 
+Rake::TestTask.new(:none) { |t| t.pattern = "test/no_such_*.rb" }
+
 Rake::TestTask.new
 
 task default: :test

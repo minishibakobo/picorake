@@ -3,7 +3,9 @@ class VmBuildTest < Picotest::Test
   def setup
     @dir = "/tmp/picorake_vm_build_test_#{Time.now.to_i}_#{rand(1_000_000)}"
     root = File.dirname(ENV["PICORAKE_TESTS"])
-    sh("mkdir -p '#{@dir}' && cp -R '#{root}/bin' '#{root}/build_config' '#{root}/mrbgems' '#{@dir}'")
+    Picorake::Spawn.run(["/bin/mkdir", "-p", @dir])
+    # the /. copies what a link leads to, so that the tests never write to the sources
+    sh(["bin", "build_config", "mrbgems"].map { |name| "mkdir #{name} && cp -R '#{root}/#{name}/.' #{name}" }.join(" && "))
     @env = {}
   end
 
@@ -12,7 +14,7 @@ class VmBuildTest < Picotest::Test
   end
 
   def sh(script)
-    output, status = Picorake::Spawn.run(["/bin/sh", "-c", script], chdir: File.directory?(@dir) ? @dir : "/")
+    output, status = Picorake::Spawn.run(["/bin/sh", "-c", script], chdir: @dir)
     assert_equal([0, script], [status, script])
     output
   end
@@ -102,6 +104,17 @@ class VmBuildTest < Picotest::Test
     end
     sh("git -C vendor/picoruby -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m other")
     assert_equal(0, vm("stale")[1])
+  end
+
+  def test_nothing_passes_for_built_without_a_digest
+    fake_build
+    sh("mkdir -p tools && printf '#!/bin/sh\\nexit 1\\n' > tools/sha256sum && cp tools/sha256sum tools/shasum && chmod +x tools/*")
+    @env = @env.merge("PATH" => "#{@dir}/tools:#{ENV["PATH"]}")
+    sh(": > vendor/.picoruby-vm-sha")
+    assert_equal([1, 2, 2], ["id", "stale", "ensure"].map { |command| vm(command)[1] })
+    sh("git init -q . && git add bin && git -c user.name=t -c user.email=t@example.com commit -qm t")
+    output, status = Picorake::Spawn.run(["env", *@env.map { |name, value| "#{name}=#{value}" }, "bin/compat", "HEAD"], chdir: @dir)
+    assert_equal([2, true], [status, output.include?("not known to be of these sources")])
   end
 
   def test_a_changed_checkout_is_not_thrown_away

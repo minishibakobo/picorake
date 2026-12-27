@@ -31,5 +31,6 @@ end
 task(:args) { Rake::Task["a:b"].invoke("given") }
 
 task :undefined do
+  puts "before"
   Rake::Task["nothing"].invoke
 end

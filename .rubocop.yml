@@ -1,0 +1,17 @@
+# Lint only, on what CRuby runs. The rest is for PicoRuby, and bin/static compiles it with mrbc
+AllCops:
+  DisabledByDefault: true
+  NewCops: disable
+  SuggestExtensions: false
+  Include:
+    - Gemfile
+    - build_config/**/*.rb
+    - mrbgems/*/mrbgem.rake
+    - test/rake/**/Rakefile
+    - test/rake/**/*.rb
+  Exclude:
+    - vendor/**/*
+    - test/rake/picotest/test/**/*
+
+Lint:
+  Enabled: true

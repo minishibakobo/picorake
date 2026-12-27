@@ -27,7 +27,7 @@ task :default do
   io = IO.popen(["echo", "no block"])
   show "popen io", io.read
   io.close
-  show "foreach", File.foreach("log").with_index(1).map { |line, no| "#{no}:#{line}" }
+  show("foreach", File.foreach("log").with_index(1).map { |line, no| "#{no}:#{line}" })
   File.foreach("log") { |line| show "line", line }
   show "exec", Process.wait2(fork { exec({ "A" => "3" }, "sh", "-c", "exit $A") })[1].exitstatus
 end
