@@ -32,7 +32,7 @@ class FileTaskTest < Picotest::Test
   end
 
   def test_late_is_larger_than_any_epoch
-    assert_equal(true, Picorake::LATE > 4_102_444_800_000)
+    assert_equal(true, Picorake::LATE > 4_102_444_800 * 1_000_000)
   end
 
   def test_missing_is_needed
@@ -45,7 +45,7 @@ class FileTaskTest < Picotest::Test
     stamps["out"] = 100
     task = file("out")
     assert_equal(false, task.needed?)
-    assert_equal(100, task.timestamp)
+    assert_equal(100_000_000, task.timestamp)
   end
 
   def test_older_prerequisite_is_not_needed
@@ -144,5 +144,78 @@ class FileTaskTest < Picotest::Test
     file("mid" => "src")
     task = file("out" => "mid")
     assert_equal(true, task.needed?)
+  end
+
+  # What the times below a second say of "out" and its prerequisites, all of second 100
+  def needed_with(times)
+    asked = []
+    names = times.keys - ["out"]
+    times.keys.each { |name| stamps[name] = 100 }
+    names.each { |name| file(name) }
+    task = file("out" => names)
+    Picorake.fine_stamper = Proc.new { |list| asked << list; list.map { |name| times[name] } }
+    [task.needed?, asked]
+  ensure
+    Picorake.fine_stamper = nil
+  end
+
+  def test_files_of_the_same_second_are_compared_in_microseconds
+    asked = [["out", "a", "b"]]
+    assert_equal([true, asked], needed_with("out" => 100_000_001, "a" => 100_000_000, "b" => 100_000_002))
+    @app = Picorake::Application.new
+    assert_equal([false, asked], needed_with("out" => 100_000_002, "a" => 100_000_000, "b" => 100_000_001))
+    @app = Picorake::Application.new
+    assert_equal([false, asked], needed_with("out" => 100_000_001, "a" => 100_000_001, "b" => 100_000_001))
+  end
+
+  def test_a_time_that_is_not_of_the_same_second_or_not_known_decides_nothing
+    assert_equal(false, needed_with("out" => 100_000_001, "a" => 101_000_000, "b" => nil)[0])
+    @app = Picorake::Application.new
+    assert_equal(false, needed_with("out" => 99_000_000, "a" => 100_000_001)[0])
+    @app = Picorake::Application.new
+    assert_equal(false, needed_with("out" => nil, "a" => 100_000_001)[0])
+  end
+
+  def test_files_are_equal_when_the_fine_stamper_knows_nothing
+    stamps["out"] = 100
+    stamps["src"] = 100
+    file("src")
+    task = file("out" => "src")
+    assert_equal(false, task.needed?)
+    Picorake.fine_stamper = Proc.new { |_names| nil }
+    assert_equal(false, task.needed?)
+  ensure
+    Picorake.fine_stamper = nil
+  end
+
+  def test_the_fine_stamper_is_asked_only_when_the_seconds_decide_nothing
+    asked = 0
+    Picorake.fine_stamper = Proc.new { |_names| asked += 1; nil }
+    stamps["out"] = 100
+    stamps["same"] = 100
+    stamps["old"] = 99
+    stamps["new"] = 101
+    %w[same old new].each { |name| file(name) }
+    assert_equal(false, file("out" => "old").needed?)
+    assert_equal(true, file("out" => ["same", "new"]).needed?)
+    assert_equal(0, asked)
+  ensure
+    Picorake.fine_stamper = nil
+  end
+
+  def test_a_stamp_may_have_a_fraction
+    stamps["out"] = 100.25
+    stamps["old"] = 100
+    stamps["new"] = 100.5
+    %w[old new].each { |name| file(name) }
+    task = file("out" => "old")
+    assert_equal(false, task.needed?)
+    assert_equal(true, file("out" => "new").needed?)
+  end
+
+  def test_a_file_made_in_this_second_is_older_than_a_plain_task
+    stamps["out"] = Time.now.to_i
+    @app.define_task(Picorake::Task, "gen")
+    assert_equal(true, file("out" => "gen").needed?)
   end
 end

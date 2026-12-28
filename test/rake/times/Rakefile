@@ -1,0 +1,43 @@
+# Files whose times differ by less than a second. Nothing is made: a task only says that it ran
+def at(fraction, *names)
+  sh "touch", "-d", "2023-11-14T22:13:20.#{fraction}", "--", *names
+end
+
+at "100000", "older.src", "link.src", "older than a link"
+at "100001", "older", "newer"
+at "100002", "newer.src", "-newer \\ name.src"
+at "1", "-newer \\ name"
+at "5", "equal.src", "equal"
+sh "touch", "of this second"
+# the time of a link is that of its file, not its own
+sh "ln", "-s", "-f", "link.src", "older link"
+sh "ln", "-s", "-f", "newer.src", "newer link"
+at "100001", "newer than a link"
+
+file("newer" => ["older.src", "newer.src"]) { |t| puts t.name }
+file("older" => "older.src") { |t| puts t.name }
+file("equal" => "equal.src") { |t| puts t.name }
+file("-newer \\ name" => "-newer \\ name.src") { |t| puts t.name }
+file("newer than a link" => "newer link") { |t| puts t.name }
+file("older than a link" => "older link") { |t| puts t.name }
+task :now
+file("of this second" => :now) { |t| puts t.name }
+
+task default: ["newer", "older", "equal", "-newer \\ name", "newer than a link", "older than a link", "of this second"] do
+  puts "done"
+end
+
+# what is made right after its source is not made again
+file "made.src" do |t|
+  File.write(t.name, "")
+end
+file "made" => "made.src" do |t|
+  File.write(t.name, "")
+  puts "built"
+end
+task built: "made" do
+  2.times do
+    Rake::Task["made"].reenable
+    Rake::Task["made"].invoke
+  end
+end
