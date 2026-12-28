@@ -6,6 +6,12 @@ class RakeCliTest < Picotest::Test
     assert_equal([0, 0, 1], results.map { |result| result[1] })
   end
 
+  def test_files_of_the_same_second
+    results = assert_same_as_rake("times", [], ["built"])
+    assert_equal("newer\n-newer \\ name\nnewer than a link\nof this second\ndone\n", results[0][2])
+    assert_equal("built\n", results[1][2])
+  end
+
   def test_exit_and_abort
     results = assert_same_as_rake("exits", ["exit3"], ["exit0"], ["exit_false"], ["abort"], ["raise"], ["next"], ["at_exit"])
     assert_equal([3, 0, 1, 1, 1, 0, 1], results.map { |result| result[1] })

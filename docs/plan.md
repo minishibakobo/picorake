@@ -89,8 +89,12 @@ end
 | taskのclass | 「作る必要があるか」 | 時刻の取り方 |
 | --- | --- | --- |
 | `Task` | 常に作る | 今 |
-| `FileTask` | 無いか、前提の方が新しい | `Picorake.file_stamper`が返す値。CLIは`File::Stat`の更新時刻(epoch秒)を置く(hostでは`mruby-file-stat`を焼く)。置かなければnil |
-| 使う側が足すclass | `FileTask`と同じ決まり | 使う側が決める(例: DBに置いた時刻) |
+| `FileTask` | 無いか、前提の方が新しい | `Picorake.file_stamper`が返す値。CLIは`File::Stat`の更新時刻(epoch秒)を置く(hostでは`mruby-file-stat`を焼く)。置かなければnil。同じ秒の`file`どうしは、`Picorake.fine_stamper`の返すepochマイクロ秒で比べる |
+| 使う側が足すclass | `FileTask`と同じ決まり | 使う側が`stamp`でepoch秒を返す(例: DBに置いた時刻) |
+
+比べる値(`timestamp`)は、epochマイクロ秒の整数にそろえる。`stamp`と`file_stamper`はepoch秒のままで、`FileTask`が直す。
+
+PicoRuby 4.1.0の`File::Stat`は、更新時刻を秒までしか返さない。`picorake-bin`は、秒で決まらないときだけ`stat`のcommandを起こし、秒より下を取る(`fine_stamper`)。GNUとBSDの`stat`が無い所、R2P2、ブラウザでは、同じ秒の`file`は同じ古さとして扱う。`fine_stamper`の値の秒が`stamp`の秒と違うときは、別の物の時刻なので使わない。
 
 ## jobとして走らせる
 
@@ -123,7 +127,7 @@ rakeと同じく、目標から前提を辿る。1回のclaimで1段だけ進め
 - 芯のcodeは、mruby/cにある機能だけで書く。`Hash#has_key?`、`object_id`の比較、`Proc.new`を使い、moduleのinstance変数の代わりに`Picorake::STATE`を使う
 - CLIのgem(`picorake-cli`)が、`FileTask`の時刻、`ENV`、`load`を持つ。`File::Stat`と`Dir`は、hostでは`picorake-bin`が依存するgemから、R2P2ではfirmwareのfile systemのgemから来る
 - `picorake-stdlib`が、既存のRakefileの使うrakeのAPIと標準libraryを、Rubyだけで持つ。POSIXのhostだけのgemで、芯とCLIは頼らない。file操作はhostの`cp`や`rm`を起こす。`test/rake`のRakefileを、CRubyのrakeと同じ結果になるかで確かめる
-- hostの実行fileのgem(`picorake-bin`)が、`main`と`sh`を持ち、それに要るgemに依存する。picorakeのgemどうしの依存は`gemdir:`で同じcheckoutの中を指すので、組み込む側は要るgemを1つ足せば、同じcommitの依存先が揃う
+- hostの実行fileのgem(`picorake-bin`)が、`main`、`sh`、`stat`から取る細かい時刻を持ち、それに要るgemに依存する。picorakeのgemどうしの依存は`gemdir:`で同じcheckoutの中を指すので、組み込む側は要るgemを1つ足せば、同じcommitの依存先が揃う
 - 配る`picorake`のCLIは、標準のgemの組を持つ。それ以上が要るprojectは、自分のVMのbuild構成に`picorake-bin`と自分のgemを足して焼く
 - build構成からは`conf.gem github: "bash0C7/picorake", path: "mrbgems/picorake-bin", checksum_hash: <commit>`で読む。手元のcheckoutからは`conf.gem gemdir:`で読む
 - upstreamのPicoRubyの`picoruby-*`の名前は使わない

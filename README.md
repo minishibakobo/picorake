@@ -60,12 +60,18 @@ end
 - Supported: `task`, `file`, `namespace`, `desc`, `task default:`, tasks with arguments (`task :name, [:arg] => [:dep]`), `enhance`, `sh`, `ENV`, `require`
 - Prerequisites run first, depth first, and each task runs at most once per run. A circular dependency stops the run with `Picorake::Error`
 - An argument is passed to a prerequisite only when the prerequisite declares an argument with the same name
-- A `file` task runs when its file is missing or when any prerequisite is newer than it. A prerequisite with no task is treated as an empty `file` task when its file exists
+- A `file` task runs when its file is missing or when any prerequisite is newer than it, down to the microsecond (see [File times](#file-times)). A prerequisite with no task is treated as an empty `file` task when its file exists
 - Inside a `namespace`, prerequisites are looked up from the inner scope outward. `^` starts the lookup one scope out, and `rake:` starts it at the top level
 - Load other Ruby files with `require_relative`, or with an absolute path, such as `require "#{Dir.pwd}/lib/helper"`
 - Files matching `rakelib/*.rake` next to the Rakefile are read after it, in name order. A Rakefile that also loads them itself defines their actions twice, as in rake
 - `exit` and `abort` in a task end the run with their status, as in rake
 - Not supported: `multitask` and `-j`, `rule`, `import`
+
+### File times
+
+Timestamps are compared as Integers in epoch microseconds. `File::Stat` of PicoRuby 4.1.0 gives the time of a file in seconds, so on a POSIX host picorake asks the `stat` command for the rest, only when a file and a prerequisite are of the same second and no other prerequisite is newer. That takes a few milliseconds for each such `file` task.
+
+Files of the same second count as equally old, so that nothing runs, where there is no `stat` of GNU or BSD, on R2P2 and on PicoRuby.wasm. A plain `task` as a prerequisite is newer than any file made before it, everywhere.
 
 ### Rakefiles written for rake
 
@@ -229,6 +235,8 @@ app.plan("default")   # => [task, args] pairs that need to run, in run order
 | `app[name]`, `app.lookup(name)` | Returns the task. When there is none, `[]` raises `Picorake::Error` and `lookup` returns nil |
 | `task.needed?(args)`, `task.execute(args)` | Checks and runs a single step |
 | `Picorake.file_stamper = callable` | The timestamp source for `file` tasks. `callable.call(name)` returns epoch seconds or nil |
+| `Picorake.fine_stamper = callable` | Asked about files of the same second. `callable.call(names)` returns an Array with the epoch microseconds of each file, nil for one it does not know, or nil when it knows none |
+| `task.timestamp(args)` | The time that is compared, in epoch microseconds. `Picorake::LATE`, later than any other, when the file is missing |
 
 Running only the first step of `plan` moves the work forward one step at a time.
 
@@ -237,7 +245,7 @@ stage, args = app.plan("summary", item_id: id).first
 stage.execute(args) if stage
 ```
 
-A subclass of `FileTask` that overrides `stamp` changes where that task's timestamp comes from.
+A subclass of `FileTask` that overrides `stamp` changes where that task's timestamp comes from. `stamp` returns epoch seconds, as an Integer or a Float, or nil.
 
 ```ruby
 class RecordTask < Picorake::FileTask
@@ -278,7 +286,7 @@ On mruby/c:
 
 - `private` is not enforced, so the DSL methods can be called from outside
 - A task action inside a `namespace` block cannot read local variables from outside the `namespace` call. Use instance variables or constants
-- There is no `lambda` or `proc`, so pass a `Proc.new` to `file_stamper`
+- There is no `lambda` or `proc`, so pass a `Proc.new` to `file_stamper` and `fine_stamper`
 - `Dir.pwd` of PicoRuby 4.1.0 ends the program in a directory whose path is 64 bytes or longer
 
 ## sh and Picorake::Spawn

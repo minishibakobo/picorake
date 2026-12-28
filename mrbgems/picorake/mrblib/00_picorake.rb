@@ -1,7 +1,8 @@
 module Picorake
   class Error < StandardError; end
 
-  LATE = 1_000_000_000_000_000
+  # The timestamp of what is missing: later than any other. Timestamps are in epoch microseconds
+  LATE = 9_000_000_000_000_000_000
   STATE = {}
 
   def self.application

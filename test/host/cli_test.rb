@@ -68,6 +68,42 @@ class CliTest < Picotest::Test
     Picorake::Spawn.run(["/usr/bin/touch", "-t", stamp, "#{@dir}/#{name}"])
   end
 
+  # out is made of 600 files, all of one second, and only the last is newer than out
+  def many_files_of_one_second
+    names = (1..600).map { |i| "src #{i}" }
+    [["1", names], ["5", ["out"]], ["9", ["src 600"]]].each do |fraction, files|
+      Picorake::Spawn.run(["/usr/bin/touch", "-d", "2023-11-14T22:13:20.#{fraction}", *files], chdir: @dir)
+    end
+    write("Rakefile", "file('out' => (1..600).map { |i| \"src \#{i}\" }) { puts 'built' }\nfile('old' => 'src 1') { puts 'built old' }")
+  end
+
+  # runs with this script as the stat command, which adds a line to the file log
+  def run_with_stat(script, *args)
+    mkdir("bin")
+    write("bin/stat", "#!/bin/sh\necho x >> \"#{@dir}/log\"\n#{script}")
+    Picorake::Spawn.run(["/bin/chmod", "+x", "#{@dir}/bin/stat"])
+    result = Picorake::Spawn.run(["env", "PATH=#{@dir}/bin:#{ENV["PATH"]}", @picorake, *args], chdir: @dir)
+    calls = File.exist?("#{@dir}/log") ? File.read("#{@dir}/log").split("\n").size : 0
+    [*result, calls]
+  end
+
+  def test_stat_runs_only_for_files_of_the_same_second
+    many_files_of_one_second
+    output, status, calls = run_with_stat("exec /usr/bin/stat \"$@\"", "out")
+    assert_equal(["built\n", 0], [output, status])
+    # one for each 500 files, and one more where the first form of the options is refused
+    assert_equal(true, calls == 2 || calls == 3)
+    Picorake::Spawn.run(["/bin/rm", "#{@dir}/log"])
+    touch("old", "202311150000")
+    assert_equal(["", 0, 0], run_with_stat("exec /usr/bin/stat \"$@\"", "old"))
+  end
+
+  def test_files_of_the_same_second_are_equal_without_a_stat_that_knows_more
+    many_files_of_one_second
+    assert_equal(["", 0], run_with_stat("echo broken >&2; exit 1", "out")[0, 2])
+    assert_equal(["", 0], run_with_stat("echo 1700000000", "out")[0, 2])
+  end
+
   def test_version_prints_the_picorake_and_picoruby_commits
     version, _status = Picorake::Spawn.run([ENV["PICORAKE_VM"], "--version"])
     picoruby = version[/ ([0-9a-f]+)\)/, 1]

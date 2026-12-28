@@ -76,7 +76,8 @@ module Picorake
     end
 
     def timestamp(args = nil)
-      Time.now.to_i
+      now = Time.now
+      now.to_i * 1_000_000 + now.usec
     end
 
     def execute(args = nil)

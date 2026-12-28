@@ -12,10 +12,10 @@ class TaskTest < Picotest::Test
     assert_equal(true, define(:a).needed?)
   end
 
-  def test_timestamp_is_integer_epoch_seconds
+  def test_timestamp_is_integer_epoch_microseconds
     stamp = define(:a).timestamp
     assert_equal(true, stamp.is_a?(Integer))
-    assert_equal(true, stamp > 1_700_000_000)
+    assert_equal(true, stamp > 1_700_000_000 * 1_000_000)
     assert_equal(true, stamp < Picorake::LATE)
   end
 
